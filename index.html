@@ -159,11 +159,12 @@ function render(){ciUp();
     if(rets(b).length){const xb=el('button','s','आख़िरी वापसी हटाएँ');xb.onclick=()=>{if(xb.dataset.s){const rs=rets(b).slice(0,-1),n2=Math.max(0,amt-rs.reduce((s,p)=>s+(+p.a||0),0));db.collection('bills').doc(b.id).update({rets:rs,paid:n2>0&&g>=n2}).catch(()=>st('बदलाव नहीं हुआ'))}else{xb.dataset.s=1;xb.textContent='पक्का हटाएँ?';setTimeout(()=>{xb.dataset.s='';xb.textContent='आख़िरी वापसी हटाएँ'},3000)}};r0.appendChild(xb)}
     if(!full||cp>0){const pb=el('button','s','💰 पेमेंट आई');pb.onclick=()=>openPay(b,false);r0.appendChild(pb)}
     if(paysOf(b).length){const ub=el('button','s','↩ आख़िरी पेमेंट हटाएँ');ub.onclick=()=>{if(ub.dataset.s){const ps=paysOf(b).slice(0,-1),gg=ps.reduce((s,p)=>s+(+p.a||0),0);db.collection('bills').doc(b.id).update({pays:ps,paid:nt>0&&gg>=nt}).catch(()=>st('बदलाव नहीं हुआ'))}else{ub.dataset.s=1;ub.textContent='पक्का हटाएँ?';setTimeout(()=>{ub.dataset.s='';ub.textContent='↩ आख़िरी पेमेंट हटाएँ'},3000)}};r0.appendChild(ub)}
+    if(b.done){const wb=el('button','s','📲 WhatsApp संदेश');wb.onclick=()=>openWA(b);r0.appendChild(wb)}
     if(r0.children.length)it.appendChild(r0);
     const r=el('div','row');r.style.marginTop='8px';r.style.alignItems='center';
     const tg=el('span','tag'+(b.done?' d':''),b.done?'डिलीवर हो गया':'डिलीवरी बाकी');tg.style.flex='0 0 auto';
     const tb=el('button','s',b.done?'वापस बाकी करें':'✔ डिलीवर हुआ');
-    tb.onclick=()=>{if(!b.done&&(!full||cp>0))openPay(b,true);else db.collection('bills').doc(b.id).update({done:!b.done}).catch(()=>st('बदलाव नहीं हुआ'))};
+    tb.onclick=()=>{if(!b.done&&(!full||cp>0))openPay(b,true);else{db.collection('bills').doc(b.id).update({done:!b.done}).catch(()=>st('बदलाव नहीं हुआ'));if(!b.done)openWA({...b,done:true})}};
     const dl=el('button','s','🗑');dl.style.flex='0 0 auto';
     dl.onclick=()=>{if(dl.dataset.s){db.collection('bills').doc(b.id).delete().catch(()=>st('हटा नहीं पाए'))}else{dl.dataset.s=1;dl.textContent='पक्का हटाएँ?';setTimeout(()=>{dl.dataset.s='';dl.textContent='🗑'},3000)}};
     r.append(tg,tb,dl);it.appendChild(r);L.appendChild(it);
@@ -194,7 +195,22 @@ function payNote(){
 }
 $('pa').oninput=payNote;
 $('k1').onclick=()=>{kind='adv';payNote()};$('k2').onclick=()=>{kind='prev';payNote()};
-function finish(u){db.collection('bills').doc(cur.b.id).update(u).catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on')}
+function waMsg(b){
+  const g=got(b),n=net(b),bal=Math.max(0,n-g),nm=b.name?b.name+' जी':'ग्राहक जी';
+  const L=['नमस्ते '+nm+',','आपका बिल #'+(b.no||'-')+' ('+R(n)+') डिलीवर हो गया है। ✅',''];
+  const last=paysOf(b).filter(p=>p.m).slice(-1)[0];
+  if(n>0&&g>=n)L.push('💰 पेमेंट प्राप्त हो गया है: '+R(g)+(last?' ('+last.m.replace(/^\S+\s*/,'')+')':''),'धन्यवाद! 🙏');
+  else if(g>0)L.push('💰 पेमेंट प्राप्त हुआ: '+R(g),'⏳ बाकी रकम: '+R(bal),'कृपया बाकी पेमेंट जल्दी करें। धन्यवाद! 🙏');
+  else L.push('⏳ पेमेंट अभी प्राप्त नहीं हुआ है।','बाकी रकम: '+R(bal),'कृपया जल्दी भुगतान करें। धन्यवाद! 🙏');
+  return L.join('\n');
+}
+function openWA(b){
+  const mb=String(b.mobile||'').replace(/\D/g,'').slice(-10);
+  const u='https://wa.me/'+(mb.length===10?'91'+mb:'')+'?text='+encodeURIComponent(waMsg(b));
+  const w=window.open(u,'_blank');
+  if(!w){st('WhatsApp नहीं खुला। बिल पर "📲 WhatsApp संदेश" दबाएँ।')}
+}
+function finish(u){const nb={...cur.b,...u};db.collection('bills').doc(cur.b.id).update(u).catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on');if(cur.deliver)openWA(nb)}
 MODES.forEach(m=>{const x=el('button','',m);x.onclick=()=>{
   const q=calc();if(!(q.X>0)){$('pn').textContent='पहले रकम भरें (डिलीवरी बॉय कितना लाया)।';return}
   const c=Math.min(q.X,q.cp),a0=q.X-c,exc=Math.max(0,Math.round((a0-q.bal)*100)/100);
@@ -347,9 +363,9 @@ $('file2').onchange=async e=>{
 $('q').oninput=render;
 
 const firebaseConfig={
-  apiKey:"AIzaSyBY0dYK61TJFkxTZLhV8mXFlRGH7uMoisA",
-  authDomain:"delivery-register-59275.firebaseapp.com",
-  projectId:"delivery-register-59275"
+  apiKey:"YAHAN_APNI_API_KEY",
+  authDomain:"YAHAN_PROJECT_ID.firebaseapp.com",
+  projectId:"YAHAN_PROJECT_ID"
 };
 function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
 (async()=>{
