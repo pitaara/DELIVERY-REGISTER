@@ -41,7 +41,7 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
   <label>ग्राहक का नाम</label><input id="nm">
   <label>मोबाइल नंबर</label><input id="mb" inputmode="numeric" maxlength="10">
   <div id="ci" style="margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;line-height:1.5;display:none"></div>
-  <label>बिल अमाउंट (₹)</label><input id="am" inputmode="decimal">
+  <label>बिल अमाउंट (₹)</label><input id="am" inputmode="decimal"><label>कुल बकाया — बिल पर छपा Pending Balance (अगर हो)</label><input id="pd" inputmode="decimal">
   <div class="row" style="margin-top:12px"><button id="clr">साफ करें</button><button class="p" id="save">✅ सेव करें</button></div>
 </div>
 
@@ -50,7 +50,9 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 <div class="ov" id="ov3"><div class="sheet"><b>↩ सामान वापसी</b><div class="mut" id="s3" style="margin-top:4px"></div><label>कौन सा सामान वापस आया?</label><input id="rd" placeholder="जैसे: 2 बोरी चावल"><label>वापस सामान की कीमत (₹)</label><input id="ra" inputmode="decimal"><div class="mut" id="rn" style="margin:4px 0;color:var(--wn)"></div><div class="row" style="margin-top:8px"><button id="c3">वापस</button><button class="p" id="ok3">सेव करें</button></div></div></div>
 <div class="ov" id="ov4"><div class="sheet" style="max-height:92vh;overflow:auto"><b>📊 दिन की रिपोर्ट</b><label>तारीख</label><input type="date" id="rdte"><textarea id="rtx" readonly style="width:100%;height:42vh;margin-top:8px;font:14px/1.45 system-ui,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></textarea><div class="row" style="margin-top:8px"><a id="wa" target="_blank" rel="noopener" style="text-decoration:none"><button class="p" style="pointer-events:none">WhatsApp पर भेजें</button></a><button id="cp2">📋 कॉपी</button></div><div class="row" style="margin-top:8px"><button id="xs" class="p">📤 Excel शेयर करें</button><button id="xl">📥 डाउनलोड</button></div><div class="mut" id="rm" style="margin:6px 0"></div><button id="c4" style="width:100%">बंद करें</button></div></div>
 <div class="ov" id="ov5"><div class="sheet" style="max-height:94vh;overflow:auto"><img id="bimg" style="width:100%;border-radius:10px" alt="बिल की फोटो"><div class="mut" id="bm" style="margin:6px 0"></div><div class="row" style="margin-top:8px"><a id="bopen" target="_blank" rel="noopener" style="text-decoration:none"><button style="pointer-events:none;width:100%">🔍 बड़ा करके खोलें</button></a><button id="c5">बंद करें</button></div></div></div>
-<input id="q" placeholder="🔍 नाम, नंबर या बिल नंबर से खोजें" style="margin-bottom:8px">
+<div class="ov" id="ov6"><div class="sheet"><b id="ak_t"></b><div class="chips" id="ak_c"></div><input id="ak_x" style="display:none"><label id="ak_dl">कब तक देंगे (optional)</label><input type="date" id="ak_d"><div class="mut" id="ak_e" style="color:var(--wn);margin:6px 0"></div><div class="row" style="margin-top:8px"><button id="ak_b">Back</button><button id="ak_s">Skip</button><button class="p" id="ak_o">Save</button></div></div></div>
+<div class="ov" id="ov7"><div class="sheet"><b>✏️ बिल बदलें</b><div class="mut" id="ed_s" style="margin-top:4px"></div><input type="file" id="file3" accept="image/*" capture="environment" hidden><button id="ed_p" style="width:100%;margin-top:8px">📷 नई फोटो (optional)</button><div class="mut" id="ed_m" style="margin:6px 0"></div><label>नया Amount (₹)</label><input id="ed_a" inputmode="decimal"><div class="mut" id="ed_n" style="margin:6px 0;font-weight:600"></div><div class="row" style="margin-top:8px"><button id="ed_b">Back</button><button class="p" id="ed_o">Save</button></div></div></div>
+<input id="q" placeholder="🔍 Name, Mobile, Bill No ya Delivery Boy" style="margin-bottom:8px">
 <div class="sum"><span id="cnt"></span><span id="tot"></span></div>
 <div class="card" id="list"><div class="mut">लोड हो रहा है…</div></div>
 
@@ -64,7 +66,7 @@ const R=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
 const paysOf=b=>Array.isArray(b.pays)?b.pays:(b.paid?[{a:+b.amount||0,m:b.mode||'',t:b.ts}]:[]);
 const got=b=>paysOf(b).reduce((s,p)=>s+(+p.a||0),0);
 const rets=b=>Array.isArray(b.rets)?b.rets:[];
-const net=b=>Math.max(0,(+b.amount||0)-rets(b).reduce((s,p)=>s+(+p.a||0),0));
+const net=b=>b.cancel?0:Math.max(0,(+b.amount||0)-rets(b).reduce((s,p)=>s+(+p.a||0),0));
 const st=t=>{const s=$('st');s.textContent=t||'';s.style.color='';s.style.fontWeight=''};
 const warn=t=>{const s=$('st');s.textContent=t;s.style.color='var(--wn)';s.style.fontWeight='600'};
 const norm=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
@@ -91,12 +93,12 @@ $('file').onchange=async e=>{
       {images:[b],cache:false});
     $('no').value=r.bill_no||'';$('nm').value=r.name||'';
     $('mb').value=String(r.mobile||'').replace(/\D/g,'').slice(-10);
-    $('am').value=String(r.amount||'').replace(/[^\d.]/g,'');ciUp();
+    $('am').value=String(r.amount||'').replace(/[^\d.]/g,'');$('pd').value=String(r.pending_balance||'').replace(/[^\d.]/g,'');ciUp();
     st('✔ भर गया। कृपया एक बार जाँच लें, फिर सेव करें। (फोटो भी सेव होगी)');
   }catch(err){st(err&&err.code==='rate_limited'?'थोड़ी देर बाद फिर कोशिश करें।':'फोटो पढ़ नहीं पाए, हाथ से भरें।')}
 };
 
-$('clr').onclick=()=>{['no','nm','mb','am'].forEach(i=>$(i).value='');st('');pendingBlob=null;ciUp()};
+$('clr').onclick=()=>{['no','nm','mb','am','pd'].forEach(i=>$(i).value='');st('');pendingBlob=null;ciUp()};
 let paid=null;
 function syncPay(){$('pu').classList.toggle('on',paid===false);$('pp').classList.toggle('on',paid===true)}
 $('save').onclick=()=>{
@@ -116,7 +118,7 @@ async function doSave(){
     const chg=parseFloat($('chg').value)||0,amt=isNaN(am)?0:am;
     let img='',imgFail=false;
     if(pendingBlob){if(assets){try{img=(await assets.upload(pendingBlob)).id}catch(e){imgFail=true}}else imgFail=true}
-    await db.collection('bills').doc(id).set({no,name:nm,mobile:mb,amount:amt,img,by:$('who').value.trim(),chg,pays:paid===true?[{a:amt,c:chg,m:'',t:Date.now()}]:[],paid:paid===true,done:false,ts:Date.now()});
+    await db.collection('bills').doc(id).set({no,name:nm,mobile:mb,amount:amt,img,by:$('who').value.trim(),chg,pays:paid===true?[{a:amt,c:chg,m:'',t:Date.now()}]:[],paid:paid===true,done:false,cancel:false,ts:Date.now(),pb:(parseFloat($('pd').value)>0?Math.max(0,parseFloat($('pd').value)-amt):0)});
     $('clr').click();$('ov').classList.remove('on');st(imgFail?'✔ बिल सेव हो गया, पर फोटो सेव नहीं हुई। बाद में बिल पर "📷 फोटो जोड़ें" दबाएँ।':'✔ सेव हो गया');
   }catch(e){$('ov').classList.remove('on');st('सेव नहीं हुआ, फिर कोशिश करें।')}
 }
@@ -133,9 +135,9 @@ $('ok').onclick=()=>{
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function render(){ciUp();
   const q=$('q').value.trim().toLowerCase(),L=$('list');L.textContent='';
-  const f=bills.filter(b=>!q||[b.no,b.name,b.mobile].join(' ').toLowerCase().includes(q));
+  const f=bills.filter(b=>!q||[b.no,b.name,b.mobile,b.by].join(' ').toLowerCase().includes(q));
   $('cnt').textContent=f.length+' बिल';
-  $('tot').textContent='कुल '+R(f.reduce((s,b)=>s+(+b.amount||0),0))+' · बाकी '+R(f.reduce((s,b)=>s+Math.max(0,net(b)-got(b)),0));
+  $('tot').textContent='कुल '+R(f.reduce((s,b)=>s+(b.cancel?0:(+b.amount||0)),0))+' · बाकी '+R(f.reduce((s,b)=>s+Math.max(0,net(b)-got(b)),0));
   if(!f.length){L.appendChild(el('div','mut','अभी कोई बिल नहीं है।'));return}
   f.forEach(b=>{
     const it=el('div','item'),t=el('div','top');
@@ -146,9 +148,14 @@ function render(){ciUp();
     if(b.mobile){const a=el('a','',b.mobile);a.href='tel:'+b.mobile.replace(/\D/g,'');a.style.color='var(--ac)';m.appendChild(a)}
     m.appendChild(document.createTextNode((b.mobile?' · ':'')+new Date(b.ts).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
     it.appendChild(m);
+    if(b.cancel){const x=el('div','mut','🚫 रद्द'+(b.cr?' · कारण: '+b.cr:''));x.style.cssText='margin-top:4px;color:var(--wn);font-weight:600';it.appendChild(x);const r9=el('div','row');r9.style.marginTop='8px';const rb9=el('button','s','↩ रद्द हटाएँ');rb9.onclick=()=>db.collection('bills').doc(b.id).update({cancel:false,cr:''}).catch(()=>st('बदलाव नहीं हुआ'));r9.appendChild(rb9);it.appendChild(r9);L.appendChild(it);return}
     const g=got(b),amt=+b.amount||0,nt=net(b),bal=nt-g,full=nt>0&&g>=nt;
     const inf=el('div','mut');inf.style.marginTop='4px';const cp=chgPend(b);inf.appendChild(document.createTextNode('🚶 '+(b.by||'—')+(+b.chg?' · खुले दिए '+R(+b.chg)+(cp>0?' (वापस बाकी '+R(cp)+')':' ✔'):'')+' · '));inf.appendChild(el('span','tag'+(full?' d':''),full?'पेड':(g>0?'आंशिक':'अनपेड')));
     it.appendChild(inf);
+    if(+b.pb>0)it.appendChild(el('div','mut','पिछला बकाया '+R(+b.pb)));
+    if(b.oa&&b.oa.length)it.appendChild(el('div','mut','✏️ Amount बदला (पहले '+R(+b.oa[0].a)+')'));
+    if(b.nr){const x=el('div','mut','⚠️ कारण: '+b.nr+(b.nd?' · तारीख '+b.nd:''));x.style.color='var(--wn)';it.appendChild(x)}
+    if(b.dts)it.appendChild(el('div','mut','✔ Delivered '+new Date(b.dts).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
     paysOf(b).forEach(p=>{it.appendChild(el('div','mut','✔ '+R(+p.a)+(p.m?' · '+p.m:'')+(+p.c?' · खुले वापस '+R(+p.c):'')+(+p.e?' · +'+(p.k==='adv'?'एडवांस ':'पिछला बकाया ')+R(+p.e):'')+' · '+new Date(p.t||b.ts).toLocaleDateString('hi-IN',{day:'numeric',month:'short'})))});
     rets(b).forEach(p=>{it.appendChild(el('div','mut','↩ '+(p.d||'सामान वापस')+' · −'+R(+p.a)+' · '+new Date(p.t||b.ts).toLocaleDateString('hi-IN',{day:'numeric',month:'short'})))});
     if(rets(b).length){const x=el('div','mut','नेट बिल '+R(nt));x.style.fontWeight='600';it.appendChild(x)}
@@ -156,18 +163,20 @@ function render(){ciUp();
     const r0=el('div','row');r0.style.marginTop='8px';r0.style.flexWrap='wrap';
     if(b.img){const fb=el('button','s','🖼 फोटो देखें');fb.onclick=()=>showImg(b.img);r0.appendChild(fb)}else{const fb=el('button','s','📷 फोटो जोड़ें');fb.onclick=()=>{attach=b;$('file2').click()};r0.appendChild(fb)}
     {const rb=el('button','s','↩ सामान वापसी');rb.onclick=()=>openRet(b);r0.appendChild(rb)}
-    if(rets(b).length){const xb=el('button','s','आख़िरी वापसी हटाएँ');xb.onclick=()=>{if(xb.dataset.s){const rs=rets(b).slice(0,-1),n2=Math.max(0,amt-rs.reduce((s,p)=>s+(+p.a||0),0));db.collection('bills').doc(b.id).update({rets:rs,paid:n2>0&&g>=n2}).catch(()=>st('बदलाव नहीं हुआ'))}else{xb.dataset.s=1;xb.textContent='पक्का हटाएँ?';setTimeout(()=>{xb.dataset.s='';xb.textContent='आख़िरी वापसी हटाएँ'},3000)}};r0.appendChild(xb)}
+    if(rets(b).length&&!b.done){const xb=el('button','s','आख़िरी वापसी हटाएँ');xb.onclick=()=>{if(xb.dataset.s){const rs=rets(b).slice(0,-1),n2=Math.max(0,amt-rs.reduce((s,p)=>s+(+p.a||0),0));db.collection('bills').doc(b.id).update({rets:rs,paid:n2>0&&g>=n2}).catch(()=>st('बदलाव नहीं हुआ'))}else{xb.dataset.s=1;xb.textContent='पक्का हटाएँ?';setTimeout(()=>{xb.dataset.s='';xb.textContent='आख़िरी वापसी हटाएँ'},3000)}};r0.appendChild(xb)}
     if(!full||cp>0){const pb=el('button','s','💰 पेमेंट आई');pb.onclick=()=>openPay(b,false);r0.appendChild(pb)}
-    if(paysOf(b).length){const ub=el('button','s','↩ आख़िरी पेमेंट हटाएँ');ub.onclick=()=>{if(ub.dataset.s){const ps=paysOf(b).slice(0,-1),gg=ps.reduce((s,p)=>s+(+p.a||0),0);db.collection('bills').doc(b.id).update({pays:ps,paid:nt>0&&gg>=nt}).catch(()=>st('बदलाव नहीं हुआ'))}else{ub.dataset.s=1;ub.textContent='पक्का हटाएँ?';setTimeout(()=>{ub.dataset.s='';ub.textContent='↩ आख़िरी पेमेंट हटाएँ'},3000)}};r0.appendChild(ub)}
+    if(paysOf(b).length&&!b.done){const ub=el('button','s','↩ आख़िरी पेमेंट हटाएँ');ub.onclick=()=>{if(ub.dataset.s){const ps=paysOf(b).slice(0,-1),gg=ps.reduce((s,p)=>s+(+p.a||0),0);db.collection('bills').doc(b.id).update({pays:ps,paid:nt>0&&gg>=nt}).catch(()=>st('बदलाव नहीं हुआ'))}else{ub.dataset.s=1;ub.textContent='पक्का हटाएँ?';setTimeout(()=>{ub.dataset.s='';ub.textContent='↩ आख़िरी पेमेंट हटाएँ'},3000)}};r0.appendChild(ub)}
     if(b.done){const wb=el('button','s','📲 WhatsApp संदेश');wb.onclick=()=>openWA(b);r0.appendChild(wb)}
+    if(!b.done){const dbn=el('button','s','🚶 Delivery Boy बदलें');dbn.onclick=()=>ask({title:'Delivery Boy बदलें',chips:[...new Set(bills.map(x=>x.by).filter(Boolean))],fill:1,ph:'Delivery Boy ka naam',cb:v=>db.collection('bills').doc(b.id).update({by:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(dbn)}
+    if(!b.done&&g===0){const eb2=el('button','s','✏️ बिल बदलें');eb2.onclick=()=>openEdit(b);r0.appendChild(eb2);const cb2=el('button','s','🚫 रद्द करें');cb2.onclick=()=>ask({title:'बिल रद्द करें — कारण (optional)',chips:['ग्राहक ने मना किया','गलत ऑर्डर','माल पसंद नहीं आया','पता नहीं मिला',OTHER],optional:1,cb:v=>db.collection('bills').doc(b.id).update({cancel:true,cr:v.r,cts:Date.now()}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(cb2)}
     if(r0.children.length)it.appendChild(r0);
     const r=el('div','row');r.style.marginTop='8px';r.style.alignItems='center';
     const tg=el('span','tag'+(b.done?' d':''),b.done?'डिलीवर हो गया':'डिलीवरी बाकी');tg.style.flex='0 0 auto';
     const tb=el('button','s',b.done?'वापस बाकी करें':'✔ डिलीवर हुआ');
-    tb.onclick=()=>{if(!b.done&&(!full||cp>0))openPay(b,true);else{db.collection('bills').doc(b.id).update({done:!b.done}).catch(()=>st('बदलाव नहीं हुआ'));if(!b.done)openWA({...b,done:true})}};
+    tb.onclick=()=>{if(!b.done&&(!full||cp>0))openPay(b,true);else{db.collection('bills').doc(b.id).update({done:true,dts:Date.now()}).catch(()=>st('बदलाव नहीं हुआ'));if(!b.done)openWA({...b,done:true})}};
     const dl=el('button','s','🗑');dl.style.flex='0 0 auto';
     dl.onclick=()=>{if(dl.dataset.s){db.collection('bills').doc(b.id).delete().catch(()=>st('हटा नहीं पाए'))}else{dl.dataset.s=1;dl.textContent='पक्का हटाएँ?';setTimeout(()=>{dl.dataset.s='';dl.textContent='🗑'},3000)}};
-    r.append(tg,tb,dl);it.appendChild(r);L.appendChild(it);
+    r.append(tg);if(!b.done)r.append(tb,dl);it.appendChild(r);L.appendChild(it);
   });
 }
 const MODES=['💵 कैश','📱 UPI','🏦 बैंक/चेक','💳 कार्ड'];let cur=null,kind=null;
@@ -196,29 +205,31 @@ function payNote(){
 $('pa').oninput=payNote;
 $('k1').onclick=()=>{kind='adv';payNote()};$('k2').onclick=()=>{kind='prev';payNote()};
 function waMsg(b){
-  const g=got(b),n=net(b),bal=Math.max(0,n-g),nm=b.name?b.name+' जी':'ग्राहक जी';
-  const L=['नमस्ते '+nm+',','आपका बिल #'+(b.no||'-')+' ('+R(n)+') डिलीवर हो गया है। ✅',''];
-  const last=paysOf(b).filter(p=>p.m).slice(-1)[0];
-  if(n>0&&g>=n)L.push('💰 पेमेंट प्राप्त हो गया है: '+R(g)+(last?' ('+last.m.replace(/^\S+\s*/,'')+')':''),'धन्यवाद! 🙏');
-  else if(g>0)L.push('💰 पेमेंट प्राप्त हुआ: '+R(g),'⏳ बाकी रकम: '+R(bal),'कृपया बाकी पेमेंट जल्दी करें। धन्यवाद! 🙏');
-  else L.push('⏳ पेमेंट अभी प्राप्त नहीं हुआ है।','बाकी रकम: '+R(bal),'कृपया जल्दी भुगतान करें। धन्यवाद! 🙏');
-  return L.join('\n');
-}
+  const F=n=>'₹'+(Math.round(n*100)/100),n=net(b),pr=+b.pb||0,P=paysOf(b),pre=P.some(p=>!p.m),ps=P.filter(p=>p.m),g=ps.reduce((s,p)=>s+(+p.a||0),0);
+  const L=['नमस्ते जी,','आपका बिल #'+(b.no||'-')+' ('+F(n)+') डिलीवर हो गया है। ✅',''];
+  if(pre&&!ps.length){if(pr>0)L.push('पिछला बकाया: '+F(pr))}
+  else if(g>0){ps.forEach(p=>L.push('💰 पेमेंट प्राप्त '+(g>=n?'हो गया है':'हुआ')+': '+F(+p.a)+' ('+p.m.replace(/^\S+\s*/,'')+')'));
+    if(pr>0)L.push('','पिछला बकाया: '+F(pr),'आज का बिल: '+F(n),'प्राप्त पेमेंट: −'+F(g),'कुल बकाया राशि: '+F(pr+n-g));
+    else if(g<n)L.push('बाकी रकम: '+F(n-g))}
+  else{L.push('⏳ पेमेंट अभी प्राप्त नहीं हुआ है।');
+    if(pr>0)L.push('पिछला बकाया: '+F(pr),'आज का बिल: '+F(n),'कुल बकाया राशि: '+F(pr+n));else L.push('बाकी रकम: '+F(n))}
+  L.push('धन्यवाद! 🙏','Aggarwal Value Mart');return L.join('\n')}
 function openWA(b){
   const mb=String(b.mobile||'').replace(/\D/g,'').slice(-10);
   const u='https://wa.me/'+(mb.length===10?'91'+mb:'')+'?text='+encodeURIComponent(waMsg(b));
   const w=window.open(u,'_blank');
   if(!w){st('WhatsApp नहीं खुला। बिल पर "📲 WhatsApp संदेश" दबाएँ।')}
 }
-function finish(u){const nb={...cur.b,...u};db.collection('bills').doc(cur.b.id).update(u).catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on');if(cur.deliver)openWA(nb)}
+function finish(u){if(cur.deliver)u.dts=Date.now();const nb={...cur.b,...u};db.collection('bills').doc(cur.b.id).update(u).catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on');if(cur.deliver)openWA(nb)}
 MODES.forEach(m=>{const x=el('button','',m);x.onclick=()=>{
   const q=calc();if(!(q.X>0)){$('pn').textContent='पहले रकम भरें (डिलीवरी बॉय कितना लाया)।';return}
   const c=Math.min(q.X,q.cp),a0=q.X-c,exc=Math.max(0,Math.round((a0-q.bal)*100)/100);
   if(exc>0&&!kind){$('pn').textContent='⚠️ '+R(exc)+' ज्यादा है — एडवांस या पिछला बकाया चुनें।';return}
   const b=cur.b,ps=[...paysOf(b),{a:a0-exc,c,m,t:Date.now(),...(exc>0?{e:exc,k:kind}:{})}],gg=ps.reduce((s,p)=>s+(+p.a||0),0);
-  finish({pays:ps,paid:net(b)>0&&gg>=net(b),mode:m,...(cur.deliver?{done:true}:{})});
+  const u={pays:ps,paid:net(b)>0&&gg>=net(b),mode:m,...(cur.deliver?{done:true}:{})};
+  if(gg<net(b))ask({title:'पेमेंट कम आई — कारण (optional)',chips:REASONS,date:1,optional:1,cb:v=>finish({...u,...(v.r?{nr:v.r}:{}),...(v.d?{nd:v.d}:{})})});else finish(u);
 };$('modes').appendChild(x)});
-$('np').onclick=()=>finish({done:true});
+$('np').onclick=()=>ask({title:'पेमेंट क्यों नहीं आई? (ज़रूरी)',chips:REASONS,date:1,cb:v=>finish({done:true,nr:v.r,...(v.d?{nd:v.d}:{})})});
 $('c2').onclick=()=>$('ov2').classList.remove('on');
 function exUp(){const a=parseFloat($('am').value)||0,c=parseFloat($('chg').value)||0;$('ex').textContent=c>0?'बिल '+R(a)+' + खुले '+R(c)+' = '+R(a+c)+' वापस आने चाहिए':''}
 $('chg').oninput=exUp;
@@ -238,7 +249,7 @@ function ymd(d){const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+
 function custRows(inD){
   const m={};
   bills.forEach(b=>{
-    const k=custKey(b)||('#'+b.id),o=m[k]||(m[k]={name:'',mobile:'',n:0,amt:0,ret:0,net:0,rec:0,ext:0,bal:0,day:0});
+    if(b.cancel)return;const k=custKey(b)||('#'+b.id),o=m[k]||(m[k]={name:'',mobile:'',n:0,amt:0,ret:0,net:0,rec:0,ext:0,bal:0,day:0});
     if(b.name&&!o.name)o.name=b.name;if(b.mobile&&!o.mobile)o.mobile=String(b.mobile);
     o.bal+=Math.max(0,net(b)-got(b));
     if(inD(b.ts)){o.n++;o.amt+=+b.amount||0;o.net+=net(b);o.ret+=(+b.amount||0)-net(b);o.day=1}
@@ -248,13 +259,13 @@ function custRows(inD){
 }
 function report(){
   const v=$('rdte').value||ymd(new Date()),p3=v.split('-').map(Number),a0=new Date(p3[0],p3[1]-1,p3[2]).getTime(),a1=a0+864e5,inD=t=>t>=a0&&t<a1;
-  const day=bills.filter(b=>inD(b.ts));
+  const day=bills.filter(b=>inD(b.ts)&&!b.cancel);
   const pays=bills.flatMap(b=>paysOf(b).filter(p=>inD(p.t||b.ts)).map(p=>({...p,b})));
   const rts=bills.flatMap(b=>rets(b).filter(p=>inD(p.t||b.ts)));
   const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
   const L=['📋 *बिल रिपोर्ट — '+new Date(a0).toLocaleDateString('hi-IN',{day:'numeric',month:'long',year:'numeric'})+'*','━━━━━━━━━━━━'];
   L.push('कुल बिल: '+day.length+' | '+R(sum(day,b=>b.amount)));
-  L.push('डिलीवर हुए: '+day.filter(b=>b.done).length+' | बाकी: '+day.filter(b=>!b.done).length);
+  L.push('डिलीवर हुए: '+day.filter(b=>b.done).length+' | बाकी: '+day.filter(b=>!b.done).length);const cxn=bills.filter(b=>b.cancel&&inD(b.ts));if(cxn.length)L.push('🚫 रद्द बिल: '+cxn.length);
   if(rts.length)L.push('↩ सामान वापसी: '+R(sum(rts,x=>x.a))+' ('+rts.length+')');
   L.push('','*💰 पेमेंट आई*');
   const bm={};pays.forEach(p=>{const k=p.m||'पेड (बिल सेव करते समय)';bm[k]=(bm[k]||0)+(+p.a||0)+(+p.e||0)});
@@ -268,7 +279,7 @@ function report(){
   if(kd||kr)L.push('खुले पैसे: दिए '+R(kd)+' | वापस आए '+R(kr));
   const un=day.filter(b=>net(b)-got(b)>0);
   L.push('','*⏳ आज के बिल जिनका पैसा बाकी है*');
-  un.forEach(b=>L.push('#'+(b.no||'-')+' '+(b.name||'')+(b.mobile?' ('+b.mobile+')':'')+' — '+R(net(b)-got(b))+(b.by?' ['+b.by+']':'')));
+  un.forEach(b=>L.push('#'+(b.no||'-')+' '+(b.name||'')+(b.mobile?' ('+b.mobile+')':'')+' — '+R(net(b)-got(b))+(b.by?' ['+b.by+']':'')+(b.nr?' ⚠ '+b.nr:'')));
   if(!un.length)L.push('कोई नहीं ✅');
   const by={};day.forEach(b=>{const k=b.by||'—';const o=by[k]||(by[k]={n:0,a:0,g:0});o.n++;o.a+=net(b);o.g+=got(b)});
   const bk=Object.keys(by);
@@ -293,10 +304,11 @@ async function xlRun(share){
   const pays=bills.flatMap(b=>paysOf(b).filter(p=>inD(p.t||b.ts)).map(p=>({...p,b})));
   const rts=bills.flatMap(b=>rets(b).filter(p=>inD(p.t||b.ts)).map(p=>({...p,b})));
   const stt=b=>{const g=got(b),n=net(b);return n>0&&g>=n?'पेड':g>0?'आंशिक':'अनपेड'};
-  const brow=b=>[b.no||'',b.name||'',String(b.mobile||''),+b.amount||0,(+b.amount||0)-net(b),net(b),got(b),Math.max(0,net(b)-got(b)),+b.chg||0,chgPend(b),b.by||'',b.done?'हो गया':'बाकी',stt(b),F(b.ts)];
-  const bh=['बिल नंबर','ग्राहक','मोबाइल','बिल अमाउंट','वापसी','नेट बिल','आया','बाकी','खुले दिए','खुले वापस बाकी','डिलीवरी बॉय','डिलीवरी','पेमेंट स्थिति','समय'];
+  const mdx=b=>[...new Set(paysOf(b).map(p=>p.m).filter(Boolean))].map(x=>x.replace(/^\S+\s*/,'')).join(', ');
+  const brow=b=>[b.no||'',b.name||'',String(b.mobile||''),b.cancel?0:(+b.amount||0),b.cancel?0:(+b.amount||0)-net(b),net(b),got(b),Math.max(0,net(b)-got(b)),mdx(b),b.by||'',b.cancel?'Cancelled':b.done?'Delivered':'Pending',b.dts?F(b.dts):'',b.cancel?'—':stt(b),b.cancel?(b.cr||''):((b.nr||'')+(b.nd?' (till '+b.nd+')':'')),F(b.ts)];
+  const bh=['Bill No','Customer','Mobile','Bill Amount','Return','Net Bill','Received','Balance','Payment Mode','Delivery Boy','Delivery Status','Delivery Time','Payment Status','Non-payment / Cancel Reason','Bill Time'];
   const B=[bh,...[...day].sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''),'hi')).map(brow)];
-  B.push(['कुल','','',sum(day,b=>b.amount),sum(day,b=>(+b.amount||0)-net(b)),sum(day,net),sum(day,got),sum(day,b=>Math.max(0,net(b)-got(b))),sum(day,b=>b.chg),sum(day,chgPend)]);
+  B.push(['Total','','',sum(day.filter(b=>!b.cancel),b=>b.amount),sum(day,b=>b.cancel?0:(+b.amount||0)-net(b)),sum(day,net),sum(day,got),sum(day,b=>Math.max(0,net(b)-got(b)))]);
   const P=[['समय','बिल नंबर','ग्राहक','बिल में जमा','तरीका','खुले वापस','एडवांस/पिछला बकाया','प्रकार','डिलीवरी बॉय'],
     ...pays.map(p=>[F(p.t||p.b.ts),p.b.no||'',p.b.name||'',+p.a||0,p.m||'पेड (सेव के समय)',+p.c||0,+p.e||0,p.k==='adv'?'एडवांस':p.k==='prev'?'पिछला बकाया':'',p.b.by||''])];
   P.push(['कुल','','',sum(pays,p=>p.a),'',sum(pays,p=>p.c),sum(pays,p=>p.e)]);
@@ -311,7 +323,7 @@ async function xlRun(share){
     ...cr.map(c=>[c.name,c.mobile,c.n,c.amt,c.ret,c.net,c.rec,c.ext,c.bal]),
     ['कुल','',sum(cr,c=>c.n),sum(cr,c=>c.amt),sum(cr,c=>c.ret),sum(cr,c=>c.net),sum(cr,c=>c.rec),sum(cr,c=>c.ext),sum(cr,c=>c.bal)]];
   const wb=XLSX.utils.book_new();
-  [['सारांश',S,[30,16,14,12]],['ग्राहक वाइज',K,[22,13,10,12,10,12,16,22,18]],['बिल',B,[12,20,13,12,10,10,10,10,10,14,14,10,12,16]],['पेमेंट',P,[16,12,20,12,18,10,18,14,14]],['वापसी',W,[16,12,20,24,10]],['सभी बाकी बिल',U,[12,20,13,10,10,10,14,16]]].forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
+  [['Bills',B,[12,20,13,12,10,10,10,10,14,14,14,18,12,26,16]]].forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
   try{
     const out=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='bill-report-'+v+'.xlsx';
     if(share){
@@ -334,7 +346,7 @@ $('cp2').onclick=async()=>{const t=$('rtx').value;try{await navigator.clipboard.
 function ciUp(){
   const box=$('ci'),nm=norm($('nm').value),mb=($('mb').value||'').replace(/\D/g,'');
   if(!nm&&mb.length<10){box.style.display='none';return}
-  const mine=bills.filter(b=>(mb.length>=10&&String(b.mobile||'').replace(/\D/g,'')===mb)||(nm&&norm(b.name)===nm));
+  const mine=bills.filter(b=>!b.cancel).filter(b=>(mb.length>=10&&String(b.mobile||'').replace(/\D/g,'')===mb)||(nm&&norm(b.name)===nm));
   box.style.display='block';box.textContent='';
   const line=(t,bold)=>{const d=el('div','',t);if(bold)d.style.fontWeight='600';box.appendChild(d)};
   if(!mine.length){line('🆕 नया ग्राहक — पहले कोई बिल नहीं मिला',1);return}
@@ -362,6 +374,34 @@ $('file2').onchange=async e=>{
 };
 $('q').oninput=render;
 
+const OTHER='दूसरा कारण',REASONS=['ग्राहक घर/दुकान पर नहीं था','बाद में देंगे / उधार','अभी पैसे नहीं थे','माल में कमी / खराबी','UPI / ट्रांसफर बाकी है',OTHER];
+let AK=null;
+function ask(c){AK={c,sel:''};$('ak_t').textContent=c.title;const ch=$('ak_c');ch.textContent='';
+  c.chips.forEach(x=>{const b=el('button','',x);b.onclick=()=>{AK.sel=x;if(c.fill)$('ak_x').value=x;[...ch.children].forEach(y=>y.classList.toggle('on',y===b));akUp()};ch.appendChild(b)});
+  $('ak_x').value='';$('ak_x').placeholder=c.ph||'कारण लिखें';$('ak_d').value='';$('ak_e').textContent='';
+  $('ak_dl').style.display=$('ak_d').style.display=c.date?'':'none';$('ak_s').style.display=c.optional?'':'none';akUp();$('ov6').classList.add('on')}
+function akUp(){$('ak_x').style.display=(AK.c.fill||AK.sel===OTHER)?'':'none'}
+function akDone(v){$('ov6').classList.remove('on');AK.c.cb(v)}
+$('ak_b').onclick=()=>$('ov6').classList.remove('on');
+$('ak_s').onclick=()=>akDone({r:'',d:''});
+$('ak_o').onclick=()=>{const c=AK.c,t=$('ak_x').value.trim(),e=$('ak_e');let r=AK.sel;
+  if(c.fill){if(!t){e.textContent='नाम लिखें।';return}r=t}
+  else if(!r){if(c.optional){akDone({r:'',d:$('ak_d').value});return}e.textContent='पहले कारण चुनें।';return}
+  else if(r===OTHER){if(t)r=t;else if(!c.optional){e.textContent='कारण लिखना ज़रूरी है।';return}}
+  akDone({r,d:$('ak_d').value})};
+let eb=null,eblob=null;
+function edNote(){const a=parseFloat($('ed_a').value);$('ed_n').textContent=(a>=0&&a!==(+eb.amount||0))?'पहले '+R(+eb.amount||0)+' → अब '+R(a):''}
+function openEdit(b){eb=b;eblob=null;$('ed_s').textContent='#'+(b.no||'-')+' · '+(b.name||'')+' · अभी '+R(+b.amount||0);$('ed_a').value=b.amount||'';$('ed_m').textContent='';edNote();$('ov7').classList.add('on')}
+$('ed_a').oninput=edNote;
+$('ed_p').onclick=()=>$('file3').click();
+$('file3').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('ed_m').textContent='⏳ फोटो पढ़ रहे हैं…';
+  try{eblob=await toBlob(f);let r={};try{r=await sample.json('',{images:[eblob]})}catch(x){}
+    const am=String(r.amount||'').replace(/[^\d.]/g,'');if(am)$('ed_a').value=am;edNote();
+    $('ed_m').textContent=am?'✔ नई फोटो जुड़ी, Amount पढ़ लिया। जाँच लें।':'✔ फोटो जुड़ गई, Amount हाथ से भरें।'}catch(x){$('ed_m').textContent='फोटो नहीं खुल पाई।'}};
+$('ed_b').onclick=()=>$('ov7').classList.remove('on');
+$('ed_o').onclick=async()=>{const a=parseFloat($('ed_a').value);if(!(a>=0)){$('ed_m').textContent='सही Amount भरें।';return}
+  const b=eb,u={};if(a!==(+b.amount||0)){u.amount=a;u.oa=[...(b.oa||[]),{a:+b.amount||0,t:Date.now()}]}
+  try{if(eblob)u.img=(await assets.upload(eblob)).id;if(Object.keys(u).length)await db.collection('bills').doc(b.id).update(u);$('ov7').classList.remove('on');st('✔ बिल बदल गया')}catch(x){$('ed_m').textContent='सेव नहीं हुआ, फिर कोशिश करें।'}};
 const firebaseConfig={
   apiKey:"AIzaSyBY0dYK61TJFkxTZLhV8mXFlRGH7uMoisA",
   authDomain:"delivery-register-59275.firebaseapp.com",
