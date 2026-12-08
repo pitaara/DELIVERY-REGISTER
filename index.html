@@ -41,7 +41,7 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
   <label>ग्राहक का नाम</label><input id="nm">
   <label>मोबाइल नंबर</label><input id="mb" inputmode="numeric" maxlength="10">
   <div id="ci" style="margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;line-height:1.5;display:none"></div>
-  <label>बिल अमाउंट (₹)</label><input id="am" inputmode="decimal"><label>कुल बकाया — बिल पर छपा Pending Balance (अगर हो)</label><input id="pd" inputmode="decimal">
+  <label>बिल अमाउंट (₹)</label><input id="am" inputmode="decimal"><label>कुल बकाया — बिल पर छपा Pending Balance (अगर हो)</label><div class="row"><input id="pd" inputmode="decimal"><select id="pt" style="flex:0 0 84px;font:inherit;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"><option>Dr</option><option>Cr</option></select></div>
   <div class="row" style="margin-top:12px"><button id="clr">साफ करें</button><button class="p" id="save">✅ सेव करें</button></div>
 </div>
 
@@ -93,7 +93,7 @@ $('file').onchange=async e=>{
       {images:[b],cache:false});
     $('no').value=r.bill_no||'';$('nm').value=r.name||'';
     $('mb').value=String(r.mobile||'').replace(/\D/g,'').slice(-10);
-    $('am').value=String(r.amount||'').replace(/[^\d.]/g,'');$('pd').value=String(r.pending_balance||'').replace(/[^\d.]/g,'');ciUp();
+    $('am').value=String(r.amount||'').replace(/[^\d.]/g,'');$('pd').value=String(r.pending_balance||'').replace(/[^\d.]/g,'');$('pt').value=/cr/i.test(r.pending_type||'')?'Cr':'Dr';ciUp();
     st('✔ भर गया। कृपया एक बार जाँच लें, फिर सेव करें। (फोटो भी सेव होगी)');
   }catch(err){st(err&&err.code==='rate_limited'?'थोड़ी देर बाद फिर कोशिश करें।':'फोटो पढ़ नहीं पाए, हाथ से भरें।')}
 };
@@ -118,7 +118,7 @@ async function doSave(){
     const chg=parseFloat($('chg').value)||0,amt=isNaN(am)?0:am;
     let img='',imgFail=false;
     if(pendingBlob){if(assets){try{img=(await assets.upload(pendingBlob)).id}catch(e){imgFail=true}}else imgFail=true}
-    await db.collection('bills').doc(id).set({no,name:nm,mobile:mb,amount:amt,img,by:$('who').value.trim(),chg,pays:paid===true?[{a:amt,c:chg,m:'',t:Date.now()}]:[],paid:paid===true,done:false,cancel:false,ts:Date.now(),pb:(parseFloat($('pd').value)>0?Math.max(0,parseFloat($('pd').value)-amt):0)});
+    await db.collection('bills').doc(id).set({no,name:nm,mobile:mb,amount:amt,img,by:$('who').value.trim(),chg,pays:paid===true?[{a:amt,c:chg,m:'',t:Date.now()}]:[],paid:paid===true,done:false,cancel:false,ts:Date.now(),pb:(parseFloat($('pd').value)>0?(parseFloat($('pd').value)*($('pt').value==='Cr'?-1:1)-amt):0)});
     $('clr').click();$('ov').classList.remove('on');st(imgFail?'✔ बिल सेव हो गया, पर फोटो सेव नहीं हुई। बाद में बिल पर "📷 फोटो जोड़ें" दबाएँ।':'✔ सेव हो गया');
   }catch(e){$('ov').classList.remove('on');st('सेव नहीं हुआ, फिर कोशिश करें।')}
 }
@@ -152,7 +152,7 @@ function render(){ciUp();
     const g=got(b),amt=+b.amount||0,nt=net(b),bal=nt-g,full=nt>0&&g>=nt;
     const inf=el('div','mut');inf.style.marginTop='4px';const cp=chgPend(b);inf.appendChild(document.createTextNode('🚶 '+(b.by||'—')+(+b.chg?' · खुले दिए '+R(+b.chg)+(cp>0?' (वापस बाकी '+R(cp)+')':' ✔'):'')+' · '));inf.appendChild(el('span','tag'+(full?' d':''),full?'पेड':(g>0?'आंशिक':'अनपेड')));
     it.appendChild(inf);
-    if(+b.pb>0)it.appendChild(el('div','mut','पिछला बकाया '+R(+b.pb)));
+    if(+b.pb)it.appendChild(el('div','mut',(b.pb>0?'पिछला बकाया ':'पिछला एडवांस ')+R(Math.abs(b.pb))));
     if(b.oa&&b.oa.length)it.appendChild(el('div','mut','✏️ Amount बदला (पहले '+R(+b.oa[0].a)+')'));
     if(b.nr){const x=el('div','mut','⚠️ कारण: '+b.nr+(b.nd?' · तारीख '+b.nd:''));x.style.color='var(--wn)';it.appendChild(x)}
     if(b.dts)it.appendChild(el('div','mut','✔ Delivered '+new Date(b.dts).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
@@ -206,13 +206,13 @@ $('pa').oninput=payNote;
 $('k1').onclick=()=>{kind='adv';payNote()};$('k2').onclick=()=>{kind='prev';payNote()};
 function waMsg(b){
   const F=n=>'₹'+(Math.round(n*100)/100),n=net(b),pr=+b.pb||0,P=paysOf(b),pre=P.some(p=>!p.m),ps=P.filter(p=>p.m),g=ps.reduce((s,p)=>s+(+p.a||0),0);
+  const blk=(gv)=>{const t=pr+n-gv,X=[pr>0?'पिछला बकाया: '+F(pr):'पिछला एडवांस: '+F(-pr),'आज का बिल: '+F(n)];if(gv>0)X.push('प्राप्त पेमेंट: −'+F(gv));X.push(t>0?'कुल बकाया राशि: '+F(t):t<0?'बचा हुआ एडवांस: '+F(-t):'कुल बकाया राशि: ₹0');return X};
   const L=['नमस्ते जी,','आपका बिल #'+(b.no||'-')+' ('+F(n)+') डिलीवर हो गया है। ✅',''];
-  if(pre&&!ps.length){if(pr>0)L.push('पिछला बकाया: '+F(pr))}
+  if(pre&&!ps.length){if(pr)L.push(pr>0?'पिछला बकाया: '+F(pr):'पिछला एडवांस: '+F(-pr))}
   else if(g>0){ps.forEach(p=>L.push('💰 पेमेंट प्राप्त '+(g>=n?'हो गया है':'हुआ')+': '+F(+p.a)+' ('+p.m.replace(/^\S+\s*/,'')+')'));
-    if(pr>0)L.push('','पिछला बकाया: '+F(pr),'आज का बिल: '+F(n),'प्राप्त पेमेंट: −'+F(g),'कुल बकाया राशि: '+F(pr+n-g));
-    else if(g<n)L.push('बाकी रकम: '+F(n-g))}
-  else{L.push('⏳ पेमेंट अभी प्राप्त नहीं हुआ है।');
-    if(pr>0)L.push('पिछला बकाया: '+F(pr),'आज का बिल: '+F(n),'कुल बकाया राशि: '+F(pr+n));else L.push('बाकी रकम: '+F(n))}
+    if(pr)L.push('',...blk(g));else if(g<n)L.push('बाकी रकम: '+F(n-g))}
+  else{L.push(pr<0&&pr+n<=0?'✅ बिल एडवांस से समायोजित हो गया।':'⏳ पेमेंट अभी प्राप्त नहीं हुआ है।');
+    if(pr)L.push(...blk(0));else L.push('बाकी रकम: '+F(n))}
   L.push('धन्यवाद! 🙏','Aggarwal Value Mart');return L.join('\n')}
 function openWA(b){
   const mb=String(b.mobile||'').replace(/\D/g,'').slice(-10);
