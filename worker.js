@@ -14,9 +14,9 @@ export default {
     if (!image || image.length > 6_000_000) return J({ error: 'image missing ya bahut badi' }, 400);
 
     const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const prompt = 'यह एक भारतीय दुकान के बिल की फोटो है। इसमें से ये जानकारी निकालो और सिर्फ JSON दो, कुछ और नहीं: ' +
-      '{"bill_no":"","name":"ग्राहक का नाम","mobile":"10 अंकों का मोबाइल नंबर, सिर्फ अंक","amount":"कुल बिल अमाउंट, सिर्फ संख्या"}. ' +
-      'जो न मिले वहाँ खाली स्ट्रिंग दो।';
+    const prompt = 'यह एक भारतीय दुकान के बिल की फोटो है। सिर्फ JSON दो, कुछ और नहीं: {"bill_no":"","name":"","mobile":"","amount":"","pending_balance":""}. ' +
+      'नियम: name सिर्फ़ ग्राहक का नाम हो, ग्राहक कोड (जैसे DW009527) नहीं। mobile सिर्फ़ 10 अंक। amount सिर्फ़ "Please Pay" के आगे की रकम हो, MRP TOTAL, YOUR SAVING या Pending Balance नहीं। ' +
+      'pending_balance: "Pending Balance" के आगे की संख्या बिना चिह्न के; अगर Cr लिखा हो या न मिले तो खाली। जो न मिले वहाँ खाली स्ट्रिंग दो।';
 
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'POST',
@@ -31,7 +31,7 @@ export default {
       const d = await r.json();
       const t = d.candidates[0].content.parts.map(p => p.text || '').join('').replace(/```json|```/g, '').trim();
       const o = JSON.parse(t);
-      return J({ bill_no: o.bill_no || '', name: o.name || '', mobile: o.mobile || '', amount: o.amount || '' });
+      return J({ bill_no: o.bill_no || '', name: o.name || '', mobile: o.mobile || '', amount: o.amount || '', pending_balance: o.pending_balance || '' });
     } catch (e) { return J({ error: 'padh nahi paaya' }, 502); }
   }
 };
