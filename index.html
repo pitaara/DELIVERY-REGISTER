@@ -30,7 +30,7 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 </style>
 </head>
 <body>
-<div class="row" style="align-items:center;margin-bottom:8px"><h1 style="margin:0">📋 बिल रजिस्टर</h1><button class="s" id="rep" style="flex:0 0 auto">📊 रिपोर्ट</button></div>
+<div class="row" style="align-items:center;margin-bottom:8px"><h1 style="margin:0">📋 बिल रजिस्टर</h1><button class="s" id="rep" style="flex:0 0 auto">📊 रिपोर्ट</button><button class="s" id="wm" style="flex:0 0 auto">💻</button></div>
 
 <div class="card">
   <input type="file" id="file" accept="image/*" capture="environment" hidden>
@@ -215,8 +215,13 @@ function waMsg(b){
     if(pr)L.push(...blk(0));else L.push('बाकी रकम: '+F(n))}
   L.push('धन्यवाद! 🙏','Aggarwal Value Mart');return L.join('\n')}
 const isMob=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const waApp=()=>{try{return localStorage.getItem('waApp')==='1'}catch(e){return false}};
+function wmUp(){$('wm').textContent='💻 WhatsApp: '+(waApp()?'App':'Web')}
+$('wm').onclick=()=>{try{localStorage.setItem('waApp',waApp()?'':'1')}catch(e){}wmUp()};
+if(isMob())$('wm').style.display='none';wmUp();
 function openWA(b){
   const mb=String(b.mobile||'').replace(/\D/g,'').slice(-10),ph=mb.length===10?'91'+mb:'',t=encodeURIComponent(waMsg(b));
+  if(!isMob()&&waApp()){location.href='whatsapp://send?'+(ph?'phone='+ph+'&':'')+'text='+t;return}
   const u=isMob()?'https://wa.me/'+ph+'?text='+t:'https://web.whatsapp.com/send?'+(ph?'phone='+ph+'&':'')+'text='+t;
   const w=window.open(u,isMob()?'_blank':'wa');
   if(!w){st('WhatsApp नहीं खुला। बिल पर "📲 WhatsApp संदेश" दबाएँ।')}
@@ -290,7 +295,7 @@ function report(){
     cr.forEach(c=>L.push(c.name+(c.mobile?' ('+c.mobile+')':'')+' — '+c.n+' बिल '+R(c.net)+' | आया '+R(c.rec+c.ext)+' | बाकी '+R(c.bal)));
     L.push('*कुल: '+sum(cr,c=>c.n)+' बिल '+R(sum(cr,c=>c.net))+' | आया '+R(sum(cr,c=>c.rec+c.ext))+' | बाकी '+R(sum(cr,c=>c.bal))+'*')}
   L.push('━━━━━━━━━━━━','सभी बिलों का कुल बाकी: '+R(sum(bills,b=>Math.max(0,net(b)-got(b)))));
-  const t=L.join('\n');$('rtx').value=t;$('wa').href=(isMob()?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent(t);$('rm').textContent='';
+  const t=L.join('\n');$('rtx').value=t;$('wa').href=(isMob()?'https://wa.me/?text=':waApp()?'whatsapp://send?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent(t);$('wa').target=(!isMob()&&waApp())?'_self':'wa';$('rm').textContent='';
 }
 $('rep').onclick=()=>{$('rdte').value=ymd(new Date());report();$('ov4').classList.add('on')};
 $('rdte').onchange=report;
@@ -422,4 +427,4 @@ function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader(
 })();
 </script>
 </body>
-</html>
+</html>र ̥ 
