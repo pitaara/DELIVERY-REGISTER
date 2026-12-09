@@ -47,9 +47,9 @@ function filt(){const fl=$('fl');fl.textContent='';
 function draw(){
   const [a,z]=range(),inR=t=>t>=a&&t<z;
   const live=bills.filter(b=>!b.cancel&&inR(b.ts)),cx=bills.filter(b=>b.cancel&&inR(b.ts));
-  const pays=bills.flatMap(b=>paysOf(b).filter(p=>inR(p.t||b.ts)).map(p=>({...p,b})));
+  const pays=bills.flatMap(b=>paysOf(b).filter(p=>inR(p.t||b.ts)&&!p.adv).map(p=>({...p,b})));const advU=sum(bills.flatMap(b=>paysOf(b).filter(p=>p.adv&&inR(p.t||b.ts))),p=>p.a);
   const dn=live.filter(b=>b.done).length;
-  const K=[['Bills',live.length,cx.length?cx.length+' cancelled':''],['Bill Amount',R(sum(live,net)),''],['Delivered',dn+' / '+live.length,(live.length-dn)+' pending'],['Payment Received',R(sum(pays,p=>(+p.a||0)+(+p.e||0))),''],['Total Pending Balance',R(sum(bills,due)),'sabhi bills ka']];
+  const K=[['Bills',live.length,cx.length?cx.length+' cancelled':''],['Bill Amount',R(sum(live,net)),''],['Delivered',dn+' / '+live.length,(live.length-dn)+' pending'],['Payment Received',R(sum(pays,p=>(+p.a||0)+(+p.e||0))),''],['Advance Used',R(advU),'payment me nahi'],['Total Pending Balance',R(sum(bills,due)),'sabhi bills ka']];
   $('cards').innerHTML=K.map(k=>'<div class="k"><span class="m">'+esc(k[0])+'</span><b>'+esc(k[1])+'</b><span class="m">'+esc(k[2])+'</span></div>').join('');
   const bm={};pays.forEach(p=>{const k=p.m?p.m.replace(/^\S+\s*/,''):'Paid at billing';bm[k]=(bm[k]||0)+(+p.a||0)+(+p.e||0)});
   const ks=Object.keys(bm).sort((x,y)=>bm[y]-bm[x]),mx=Math.max(1,...ks.map(k=>bm[k]));
