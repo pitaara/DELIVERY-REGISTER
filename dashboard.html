@@ -34,7 +34,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const paysOf=b=>Array.isArray(b.pays)?b.pays:(b.paid?[{a:+b.amount||0,m:b.mode||'',t:b.ts}]:[]);
 const got=b=>paysOf(b).reduce((s,p)=>s+(+p.a||0),0);
 const net=b=>b.cancel?0:Math.max(0,(+b.amount||0)-(Array.isArray(b.rets)?b.rets:[]).reduce((s,p)=>s+(+p.a||0),0));
-const due=b=>Math.max(0,net(b)-got(b));
+const due=b=>Math.max(0,net(b)-got(b)),dueD=b=>b.done?due(b):0,isU=b=>/उधार/.test(b.nr||'');
 const sum=(x,f)=>x.reduce((s,y)=>s+(+f(y)||0),0);
 let bills=[],mode='today',pick='',started=false;
 function range(){const d=new Date(),t=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
@@ -49,14 +49,14 @@ function draw(){
   const live=bills.filter(b=>!b.cancel&&inR(b.ts)),cx=bills.filter(b=>b.cancel&&inR(b.ts));
   const pays=bills.flatMap(b=>paysOf(b).filter(p=>inR(p.t||b.ts)&&!p.adv).map(p=>({...p,b})));const advU=sum(bills.flatMap(b=>paysOf(b).filter(p=>p.adv&&inR(p.t||b.ts))),p=>p.a);
   const dn=live.filter(b=>b.done).length;
-  const K=[['Bills',live.length,cx.length?cx.length+' cancelled':''],['Bill Amount',R(sum(live,net)),''],['Delivered',dn+' / '+live.length,(live.length-dn)+' pending'],['Payment Received',R(sum(pays,p=>(+p.a||0)+(+p.e||0))),''],['Advance Used',R(advU),'payment me nahi'],['Total Pending Balance',R(sum(bills,due)),'sabhi bills ka']];
+  const K=[['Bills',live.length,cx.length?cx.length+' cancelled':''],['Bill Amount',R(sum(live,net)),''],['Delivered',dn+' / '+live.length,(live.length-dn)+' pending'],['Payment Received',R(sum(pays,p=>(+p.a||0)+(+p.e||0))),''],['Advance Used',R(advU),'payment me nahi'],['उधार बाकी',R(sum(bills.filter(isU),dueD)),'delivered bills'],['UPI बाकी',R(sum(bills.filter(b=>!isU(b)),dueD)),'delivered bills']];
   $('cards').innerHTML=K.map(k=>'<div class="k"><span class="m">'+esc(k[0])+'</span><b>'+esc(k[1])+'</b><span class="m">'+esc(k[2])+'</span></div>').join('');
   const bm={};pays.forEach(p=>{const k=p.m?p.m.replace(/^\S+\s*/,''):'Paid at billing';bm[k]=(bm[k]||0)+(+p.a||0)+(+p.e||0)});
   const ks=Object.keys(bm).sort((x,y)=>bm[y]-bm[x]),mx=Math.max(1,...ks.map(k=>bm[k]));
   $('modes').innerHTML=ks.length?ks.map(k=>'<div style="margin-bottom:8px"><div class="r" style="border:0;padding:0"><span>'+esc(k)+'</span><b>'+R(bm[k])+'</b></div><div class="bar" style="width:'+Math.round(bm[k]/mx*100)+'%"></div></div>').join(''):'<div class="m">Koi payment nahi</div>';
   const by={};live.forEach(b=>{const k=b.by||'—',o=by[k]||(by[k]={n:0,d:0,a:0,g:0});o.n++;o.d+=b.done?1:0;o.a+=net(b);o.g+=got(b)});
   $('dbt').innerHTML='<tr><th>Name</th><th>Bills</th><th>Delivered</th><th>Amount</th><th>Received</th></tr>'+(Object.keys(by).map(k=>'<tr><td>'+esc(k)+'</td><td>'+by[k].n+'</td><td>'+by[k].d+'</td><td>'+R(by[k].a)+'</td><td>'+R(by[k].g)+'</td></tr>').join('')||'<tr><td colspan="5" class="m">Koi bill nahi</td></tr>');
-  const cu={};bills.forEach(b=>{const d=due(b);if(!d)return;const k=String(b.mobile||'').replace(/\D/g,'')||String(b.name||'').toLowerCase().replace(/\s+/g,'')||b.id,o=cu[k]||(cu[k]={n:b.name||'—',m:b.mobile||'',d:0});o.d+=d;if(b.name)o.n=b.name});
+  const cu={};bills.forEach(b=>{const d=dueD(b);if(!d)return;const k=String(b.mobile||'').replace(/\D/g,'')||String(b.name||'').toLowerCase().replace(/\s+/g,'')||b.id,o=cu[k]||(cu[k]={n:b.name||'—',m:b.mobile||'',d:0});o.d+=d;if(b.name)o.n=b.name});
   const tp=Object.values(cu).sort((x,y)=>y.d-x.d).slice(0,10);
   $('top').innerHTML=tp.length?tp.map(c=>'<div class="r"><span>'+esc(c.n)+(c.m?' <span class="m">'+esc(c.m)+'</span>':'')+'</span><b>'+R(c.d)+'</b></div>').join(''):'<div class="m">Koi pending nahi ✅</div>'}
 function start(){if(started)return;started=true;filt();firebase.initializeApp(firebaseConfig);
