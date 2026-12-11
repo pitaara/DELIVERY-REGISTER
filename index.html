@@ -27,6 +27,9 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}.ov.on{display:flex}.sheet{background:var(--card);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{flex:1}.chips button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
 #st{font-size:14px;color:var(--mut);margin:8px 0;min-height:20px}
 .sum{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin:6px 0}
+.chat{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:8px;background:var(--bg);border-radius:10px}
+.msg{align-self:flex-end;max-width:85%;background:var(--ac);color:var(--acx);border-radius:12px 12px 2px 12px;padding:8px 10px;white-space:pre-wrap;word-break:break-word}
+.msg small{display:block;opacity:.75;font-size:11px;margin-top:2px;text-align:right}
 </style>
 </head>
 <body>
@@ -53,6 +56,7 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 <div class="ov" id="ov6"><div class="sheet"><b id="ak_t"></b><div class="chips" id="ak_c"></div><input id="ak_x" style="display:none"><input id="ak_r" placeholder="Remark (optional)" style="display:none;margin-top:6px"><label id="ak_dl">कब तक देंगे (optional)</label><input type="date" id="ak_d"><div class="mut" id="ak_e" style="color:var(--wn);margin:6px 0"></div><div class="row" style="margin-top:8px"><button id="ak_b">Back</button><button id="ak_s">Skip</button><button class="p" id="ak_o">Save</button></div></div></div>
 <div class="ov" id="ov7"><div class="sheet"><b>✏️ बिल बदलें</b><div class="mut" id="ed_s" style="margin-top:4px"></div><input type="file" id="file3" accept="image/*" capture="environment" hidden><button id="ed_p" style="width:100%;margin-top:8px">📷 नई फोटो (optional)</button><div class="mut" id="ed_m" style="margin:6px 0"></div><label>नया Amount (₹)</label><input id="ed_a" inputmode="decimal"><div class="mut" id="ed_n" style="margin:6px 0;font-weight:600"></div><div class="row" style="margin-top:8px"><button id="ed_b">Back</button><button class="p" id="ed_o">Save</button></div></div></div>
 <div class="ov" id="ov8"><div class="sheet"><b>✍️ खाली जानकारी भरें</b><div id="bf_r"></div><div class="mut" id="bf_e" style="color:var(--wn);margin:6px 0"></div><div class="row" style="margin-top:8px"><button id="bf_b">Back</button><button class="p" id="bf_o">Save</button></div></div></div>
+<div class="ov" id="ov9"><div class="sheet" style="max-height:92vh"><div class="row" style="align-items:center"><b id="ch_t" style="flex:1"></b><button class="s" id="ch_c" style="flex:0 0 auto">✕</button></div><div class="chat" id="ch_m"></div><div class="row"><input id="ch_i" placeholder="Remark लिखें…"><button class="p" id="ch_s" style="flex:0 0 80px;width:auto">भेजें</button></div></div></div>
 <input id="q" placeholder="🔍 Name, Mobile, Bill No, Amount ya Delivery Boy" style="margin-bottom:8px">
 <div class="chips" id="fl"></div>
 <div class="row" style="align-items:center;margin:2px 0 8px"><input type="date" id="dtp"><button class="s" id="dtc" style="flex:0 0 auto">सभी तारीख</button></div>
@@ -140,7 +144,7 @@ function openHand(b){HB=b;SELF=false;paid=null;$('who').value='';$('chg').value=
   $('lkl').textContent=HC.length?'इसी ग्राहक के डिलीवरी बाकी बिल: '+HC.map(x=>'#'+(x.no||'-')+' ('+R(+x.amount||0)+') — '+x.by).join(', '):'';
   hUp();$('ov').classList.add('on')}
 $('who').oninput=()=>{SELF=false;hUp()};
-async function hSave(u){const b=HB;
+async function hSave(u){const b=HB;if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}
   try{
     if(LK&&!SELF&&HC.length){const gid=(HC.find(x=>x.grp)||{}).grp||('g'+Date.now().toString(36));u.grp=gid;await Promise.all(HC.filter(x=>x.grp!==gid||x.by!==u.by).map(x=>db.collection('bills').doc(x.id).update({grp:gid,by:u.by})))}
     await db.collection('bills').doc(b.id).update(u);
@@ -180,7 +184,7 @@ $('ok').onclick=()=>{
 };
 
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function render(){ciUp();flUp();
+function render(){ciUp();flUp();chatRender();
   const q=$('q').value.trim().toLowerCase(),L=$('list');L.textContent='';
   const dOk=b=>{const d=FL==='dlv'?DTd:DTp,t=FL==='dlv'?(b.dts||b.ts):b.ts;return !d||ymd(new Date(t))===d};
   const f=bills.filter(b=>q?[b.no,b.name,b.mobile,b.by,b.amount].join(' ').toLowerCase().includes(q):(dOk(b)&&((FL==='pend'&&!b.by&&!b.done&&!b.cancel)||(FL==='way'&&b.by&&!b.done&&!b.cancel)||(FL==='dlv'&&b.done)||(FL==='udh'&&b.done&&!b.cancel&&net(b)-got(b)>0&&isU(b))||(FL==='upi'&&b.done&&!b.cancel&&net(b)-got(b)>0&&!isU(b))||(FL==='can'&&b.cancel))));
@@ -204,7 +208,7 @@ function render(){ciUp();flUp();
     if(b.oa&&b.oa.length)it.appendChild(el('div','mut','✏️ Amount बदला (पहले '+R(+b.oa[0].a)+')'));
     if(b.nr){const x=el('div','mut','⚠️ कारण: '+b.nr+(b.nd?' · तारीख '+b.nd:''));x.style.color='var(--wn)';it.appendChild(x)}
     if(!b.by&&!b.done&&!b.cancel)it.appendChild(el('div','mut','⏳ Delivery बाकी — अभी किसी को दिया नहीं'));
-    if(b.rm)it.appendChild(el('div','mut','📝 '+b.rm));
+    {const rl=rmsOf(b);if(rl.length)it.appendChild(el('div','mut','📝 '+rl[rl.length-1].x+(rl.length>1?' (+'+(rl.length-1)+' और)':'')))}
     if(b.ig)it.appendChild(el('div','mut','🗑 फोटो 90 दिन बाद हटा दी गई'));
     if(b.grp&&!b.done){const gm=bills.filter(x=>x.grp===b.grp&&x.id!==b.id&&!x.done&&!x.cancel);if(gm.length)it.appendChild(el('div','mut','🔗 साथ जा रहे हैं: '+gm.map(x=>'#'+(x.no||'-')).join(', ')))}
     if(b.dts)it.appendChild(el('div','mut','✔ Delivered '+new Date(b.dts).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
@@ -223,7 +227,8 @@ function render(){ciUp();flUp();
     if(!b.done&&b.by){const dbn=el('button','s','🚶 Delivery Boy बदलें');dbn.onclick=()=>ask({title:'Delivery Boy बदलें',chips:[...new Set(bills.map(x=>x.by).filter(Boolean))],fill:1,ph:'Delivery Boy ka naam',cb:v=>db.collection('bills').doc(b.id).update({by:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(dbn)}
     if(!b.done&&g===0){const eb2=el('button','s','✏️ बिल बदलें');eb2.onclick=()=>openEdit(b);r0.appendChild(eb2);const cb2=el('button','s','🚫 रद्द करें');cb2.onclick=()=>ask({title:'बिल रद्द करें — कारण (optional)',chips:['ग्राहक ने मना किया','गलत ऑर्डर','माल पसंद नहीं आया','पता नहीं मिला',OTHER],optional:1,cb:v=>db.collection('bills').doc(b.id).update({cancel:true,cr:v.r,cts:Date.now()}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(cb2)}
     if(!b.done&&b.grp){const ul=el('button','s','🔗 अलग करें');ul.onclick=()=>db.collection('bills').doc(b.id).update({grp:''}).catch(()=>st('बदलाव नहीं हुआ'));r0.appendChild(ul)}
-    {const rmb=el('button','s',b.rm?'📝 Remark बदलें':'📝 Remark');rmb.onclick=()=>ask({title:'📝 Remark',chips:[],fill:1,allowEmpty:1,init:b.rm||'',ph:'जैसे: ग्राहक का एक पैकेट छूट गया',cb:v=>db.collection('bills').doc(b.id).update({rm:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(rmb)}
+    {const nrm=rmsOf(b).length,rmb=el('button','s','📝 Remark'+(nrm?' ('+nrm+')':''));rmb.onclick=()=>openChat(b);r0.appendChild(rmb)}
+    if(b.done&&!b.cancel&&net(b)-got(b)>0){const sw=el('button','s',isU(b)?'🔁 UPI Payment बाकी में भेजें':'🔁 उधार Payment बाकी में भेजें');sw.onclick=()=>db.collection('bills').doc(b.id).update({nr:isU(b)?'UPI करेंगे':'उधार',rms:rmAddVal(b,isU(b)?'🔁 उधार → UPI में बदला':'🔁 UPI → उधार में बदला')}).catch(()=>st('बदलाव नहीं हुआ'));r0.appendChild(sw)}
     if(!b.mobile||!b.name||(!b.no&&!b.done)){const bfb=el('button','s','✍️ खाली जानकारी भरें');bfb.onclick=()=>openBF(b);r0.appendChild(bfb)}
     if(r0.children.length)it.appendChild(r0);
     const r=el('div','row');r.style.marginTop='8px';r.style.alignItems='center';
@@ -241,7 +246,7 @@ const custKey=b=>norm(b.mobile)||norm(b.name);
 function otherBal(b){const k=custKey(b),ex=(cur&&cur.G||[b]).map(x=>x.id);return k?bills.filter(o=>!ex.includes(o.id)&&custKey(o)===k).reduce((s,o)=>s+Math.max(0,net(o)-got(o)),0):0}
 function grpOf(b){if(!b.grp)return[b];const g=bills.filter(x=>x.grp===b.grp&&!x.done&&!x.cancel);if(!g.some(x=>x.id===b.id))g.push(b);return g.sort((x,y)=>x.ts-y.ts)}
 function olderList(){const k=custKey(cur.b),ex=cur.G.map(x=>x.id);return k?bills.filter(o=>!ex.includes(o.id)&&!o.cancel&&custKey(o)===k&&net(o)-got(o)>0).sort((x,y)=>x.ts-y.ts):[]}
-function commit(ups,n){const bt=db.batch();ups.forEach(({b,u})=>bt.update(db.collection('bills').doc(b.id),u));bt.commit().catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on');if(cur&&cur.deliver)openWAG(ups.slice(0,n||ups.length).map(({b,u})=>({...b,...u})))}
+function commit(ups,n){ups.forEach(({b,u})=>{if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}});const bt=db.batch();ups.forEach(({b,u})=>bt.update(db.collection('bills').doc(b.id),u));bt.commit().catch(()=>st('बदलाव नहीं हुआ'));$('ov2').classList.remove('on');if(cur&&cur.deliver)openWAG(ups.slice(0,n||ups.length).map(({b,u})=>({...b,...u})))}
 function calc(){const G=cur.G,cp=G.reduce((s,b)=>s+chgPend(b),0),bal=G.reduce((s,b)=>s+Math.max(0,net(b)-got(b)),0);return{X:modeSum(),cp,bal,exp:bal+cp}}
 function openPay(b,deliver){
   cur={b,deliver,G:grpOf(b)};kind=null;const q=calc();
@@ -359,11 +364,11 @@ async function xlRun(share){
   const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0),dd=b=>b.dts||b.ts,clean=x=>String(x||'').replace(/^\S+\s*/,'');
   const dlv=bills.filter(b=>b.done&&!b.cancel&&inD(dd(b)));
   const pre=dlv.filter(b=>paysOf(b).some(p=>!p.m&&!p.adv));
-  const A=[['Bill No','Customer','Mobile','Bill Amount','Net Bill','Delivery Boy','Delivered Time','Remark'],...pre.map(b=>[b.no||'',b.name||'',String(b.mobile||''),+b.amount||0,net(b),b.by||'',F(dd(b)),b.rm||''])];
+  const A=[['Bill No','Customer','Mobile','Bill Amount','Net Bill','Delivery Boy','Delivered Time','Remark'],...pre.map(b=>[b.no||'',b.name||'',String(b.mobile||''),+b.amount||0,net(b),b.by||'',F(dd(b)),rmsOf(b).map(m=>F(m.t)+': '+m.x).join(' | ')])];
   A.push(['Total','','',sum(pre,b=>b.amount),sum(pre,net)]);
   const dueB=dlv.filter(b=>net(b)-got(b)>0),U=dueB.filter(isU),Q=dueB.filter(b=>!isU(b));
   const dh=['Bill No','Customer','Mobile','Net Bill','Received','Balance','Reason','Remark','Delivery Boy','Delivered Time'];
-  const dr=b=>[b.no||'',b.name||'',String(b.mobile||''),net(b),got(b),net(b)-got(b),b.nr||'',b.rm||'',b.by||'',F(dd(b))];
+  const dr=b=>[b.no||'',b.name||'',String(b.mobile||''),net(b),got(b),net(b)-got(b),b.nr||'',rmsOf(b).map(m=>F(m.t)+': '+m.x).join(' | '),b.by||'',F(dd(b))];
   const tot=a=>['Total','','',sum(a,net),sum(a,got),sum(a,b=>net(b)-got(b))];
   const B1=[dh,...U.map(dr),tot(U)],B2=[dh,...Q.map(dr),tot(Q)];
   const pays=bills.flatMap(b=>paysOf(b).filter(p=>p.m&&!p.adv&&inD(p.t||b.ts)).map(p=>({...p,b}))).sort((x,y)=>(x.t||0)-(y.t||0));
@@ -412,6 +417,20 @@ $('file2').onchange=async e=>{
 $('q').oninput=render;
 
 const OTHER='दूसरा कारण',REASONS=['उधार','UPI करेंगे'];
+const rmsOf=b=>Array.isArray(b.rms)?b.rms:(b.rm?[{t:b.ts,x:b.rm}]:[]);
+const rmAddVal=(b,x)=>{const e={t:Date.now(),x};return Array.isArray(b.rms)?firebase.firestore.FieldValue.arrayUnion(e):[...rmsOf(b),e]};
+let CH=null;
+function chatRender(){const ov=$('ov9');if(!ov.classList.contains('on')||!CH)return;const b=bills.find(x=>x.id===CH);if(!b)return;
+  $('ch_t').textContent='📝 Remarks — #'+(b.no||'-')+' · '+(b.name||'');
+  const c=$('ch_m'),was=c.scrollHeight-c.scrollTop-c.clientHeight<40;c.textContent='';
+  const L=rmsOf(b);if(!L.length)c.appendChild(el('div','mut','अभी कोई Remark नहीं है। नीचे लिखकर भेजें।'));
+  L.forEach(m=>{const d=el('div','msg',m.x);d.appendChild(el('small','',new Date(m.t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));c.appendChild(d)});
+  if(was||!c.dataset.s){c.scrollTop=c.scrollHeight;c.dataset.s=1}}
+function openChat(b){CH=b.id;$('ch_m').dataset.s='';$('ch_i').value='';$('ov9').classList.add('on');chatRender();setTimeout(()=>$('ch_i').focus(),50)}
+async function chatSend(){const x=$('ch_i').value.trim();if(!x)return;const b=bills.find(y=>y.id===CH);if(!b)return;$('ch_i').value='';
+  try{await db.collection('bills').doc(b.id).update({rms:rmAddVal(b,x)})}catch(e){$('ch_i').value=x;st('Remark नहीं गया, फिर कोशिश करें।')}}
+$('ch_s').onclick=chatSend;$('ch_i').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();chatSend()}};
+$('ch_c').onclick=()=>{$('ov9').classList.remove('on');CH=null};
 const isU=b=>/उधार/.test(b.nr||'');
 let BFB=null;
 function openBF(b){BFB=b;const r=$('bf_r');r.textContent='';$('bf_e').textContent='';
