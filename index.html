@@ -208,7 +208,13 @@ function render(){ciUp();flUp();chatRender();
     if(b.oa&&b.oa.length)it.appendChild(el('div','mut','✏️ Amount बदला (पहले '+R(+b.oa[0].a)+')'));
     if(b.nr){const x=el('div','mut','⚠️ कारण: '+b.nr+(b.nd?' · तारीख '+b.nd:''));x.style.color='var(--wn)';it.appendChild(x)}
     if(!b.by&&!b.done&&!b.cancel)it.appendChild(el('div','mut','⏳ Delivery बाकी — अभी किसी को दिया नहीं'));
-    {const rl=rmsOf(b);if(rl.length)it.appendChild(el('div','mut','📝 '+rl[rl.length-1].x+(rl.length>1?' (+'+(rl.length-1)+' और)':'')))}
+    {const rl=rmsOf(b),bx=el('div','');bx.style.marginTop='6px';
+    if(rl.length){const ch=el('div','chat');ch.style.maxHeight='130px';rl.forEach(m=>{const d=el('div','msg',m.x);d.appendChild(el('small','',new Date(m.t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));ch.appendChild(d)});bx.appendChild(ch);setTimeout(()=>{ch.scrollTop=ch.scrollHeight},0)}
+    const rw=el('div','row'),inp=document.createElement('input');inp.placeholder='📝 Remark लिखें…';inp.value=RMD[b.id]||'';
+    const sb=el('button','s','➤');sb.style.flex='0 0 44px';
+    const go=async()=>{const x=inp.value.trim();if(!x)return;inp.value='';RMD[b.id]='';try{await db.collection('bills').doc(b.id).update({rms:rmAddVal(b,x)})}catch(e){inp.value=x;RMD[b.id]=x;st('Remark नहीं गया, फिर कोशिश करें।')}};
+    inp.oninput=()=>{RMD[b.id]=inp.value};inp.onfocus=()=>{RMF=b.id};inp.onblur=()=>{if(inp.isConnected)RMF=null};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};sb.onclick=go;
+    rw.append(inp,sb);bx.appendChild(rw);it.appendChild(bx);if(RMF===b.id)setTimeout(()=>inp.focus(),0)}
     if(b.ig)it.appendChild(el('div','mut','🗑 फोटो 90 दिन बाद हटा दी गई'));
     if(b.grp&&!b.done){const gm=bills.filter(x=>x.grp===b.grp&&x.id!==b.id&&!x.done&&!x.cancel);if(gm.length)it.appendChild(el('div','mut','🔗 साथ जा रहे हैं: '+gm.map(x=>'#'+(x.no||'-')).join(', ')))}
     if(b.dts)it.appendChild(el('div','mut','✔ Delivered '+new Date(b.dts).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
@@ -227,7 +233,7 @@ function render(){ciUp();flUp();chatRender();
     if(!b.done&&b.by){const dbn=el('button','s','🚶 Delivery Boy बदलें');dbn.onclick=()=>ask({title:'Delivery Boy बदलें',chips:[...new Set(bills.map(x=>x.by).filter(Boolean))],fill:1,ph:'Delivery Boy ka naam',cb:v=>db.collection('bills').doc(b.id).update({by:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(dbn)}
     if(!b.done&&g===0){const eb2=el('button','s','✏️ बिल बदलें');eb2.onclick=()=>openEdit(b);r0.appendChild(eb2);const cb2=el('button','s','🚫 रद्द करें');cb2.onclick=()=>ask({title:'बिल रद्द करें — कारण (optional)',chips:['ग्राहक ने मना किया','गलत ऑर्डर','माल पसंद नहीं आया','पता नहीं मिला',OTHER],optional:1,cb:v=>db.collection('bills').doc(b.id).update({cancel:true,cr:v.r,cts:Date.now()}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(cb2)}
     if(!b.done&&b.grp){const ul=el('button','s','🔗 अलग करें');ul.onclick=()=>db.collection('bills').doc(b.id).update({grp:''}).catch(()=>st('बदलाव नहीं हुआ'));r0.appendChild(ul)}
-    {const nrm=rmsOf(b).length,rmb=el('button','s','📝 Remark'+(nrm?' ('+nrm+')':''));rmb.onclick=()=>openChat(b);r0.appendChild(rmb)}
+    
     if(b.done&&!b.cancel&&net(b)-got(b)>0){const sw=el('button','s',isU(b)?'🔁 UPI Payment बाकी में भेजें':'🔁 उधार Payment बाकी में भेजें');sw.onclick=()=>db.collection('bills').doc(b.id).update({nr:isU(b)?'UPI करेंगे':'उधार',rms:rmAddVal(b,isU(b)?'🔁 उधार → UPI में बदला':'🔁 UPI → उधार में बदला')}).catch(()=>st('बदलाव नहीं हुआ'));r0.appendChild(sw)}
     if(!b.mobile||!b.name||(!b.no&&!b.done)){const bfb=el('button','s','✍️ खाली जानकारी भरें');bfb.onclick=()=>openBF(b);r0.appendChild(bfb)}
     if(r0.children.length)it.appendChild(r0);
@@ -240,7 +246,7 @@ function render(){ciUp();flUp();chatRender();
     r.append(tg);if(!b.done){if(b.by)r.append(tb);r.append(dl)}it.appendChild(r);L.appendChild(it);
   });
 }
-const MODES=['💵 कैश','📱 UPI','🏦 बैंक/चेक','💳 कार्ड'];let cur=null,kind=null;
+const MODES=['💵 कैश','📱 UPI','🏦 बैंक/चेक','💳 कार्ड','🏪 Counter'];let cur=null,kind=null;
 const chgPend=b=>Math.max(0,(+b.chg||0)-paysOf(b).reduce((s,p)=>s+(+p.c||0),0));
 const custKey=b=>norm(b.mobile)||norm(b.name);
 function otherBal(b){const k=custKey(b),ex=(cur&&cur.G||[b]).map(x=>x.id);return k?bills.filter(o=>!ex.includes(o.id)&&custKey(o)===k).reduce((s,o)=>s+Math.max(0,net(o)-got(o)),0):0}
@@ -253,7 +259,7 @@ function openPay(b,deliver){
   $('t2').textContent=deliver?'✔ डिलीवर हो गया — हिसाब मिलाएँ':'हिसाब मिलाएँ';
   $('s2').textContent=(b.name||'')+' · '+cur.G.map(x=>'#'+(x.no||'-')+' '+R(net(x))).join(' + ');
   $('pe').textContent='बिल बाकी '+R(q.bal)+(q.cp?' + खुले दिए '+R(q.cp):'')+' = '+R(q.exp)+' आने चाहिए';
-  MODES.forEach((m,i)=>$('mi'+i).value='');$('mi0').value=q.exp>0?q.exp:'';payNote();
+  MODES.forEach((m,i)=>$('mi'+i).value='');payNote();
   $('np').style.display=deliver?'':'none';
   $('ov2').classList.add('on');
 }
@@ -419,7 +425,7 @@ $('q').oninput=render;
 const OTHER='दूसरा कारण',REASONS=['उधार','UPI करेंगे'];
 const rmsOf=b=>Array.isArray(b.rms)?b.rms:(b.rm?[{t:b.ts,x:b.rm}]:[]);
 const rmAddVal=(b,x)=>{const e={t:Date.now(),x};return Array.isArray(b.rms)?firebase.firestore.FieldValue.arrayUnion(e):[...rmsOf(b),e]};
-let CH=null;
+const RMD={};let RMF=null,CH=null;
 function chatRender(){const ov=$('ov9');if(!ov.classList.contains('on')||!CH)return;const b=bills.find(x=>x.id===CH);if(!b)return;
   $('ch_t').textContent='📝 Remarks — #'+(b.no||'-')+' · '+(b.name||'');
   const c=$('ch_m'),was=c.scrollHeight-c.scrollTop-c.clientHeight<40;c.textContent='';
