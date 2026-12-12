@@ -267,10 +267,11 @@ function openPay(b,deliver){
   $('t2').textContent=deliver?'✔ डिलीवर हो गया — हिसाब मिलाएँ':'हिसाब मिलाएँ';
   $('s2').textContent=(b.name||'')+' · '+cur.G.map(x=>'#'+(x.no||'-')+' '+R(net(x))).join(' + ');
   {const G=cur.G,pr=+(G[0].pb)||0,adv=G.reduce((s,x)=>s+paysOf(x).filter(p=>p.adv).reduce((t,p)=>t+(+p.a||0),0),0),OB=olderList(),oD=OB.reduce((s,o)=>s+Math.max(0,net(o)-got(o)),0);
+    const tb=pr+G.reduce((s,x)=>s+net(x),0)-(G.reduce((s,x)=>s+got(x),0)-adv);
     const ob=OB.map(o=>'#'+(o.no||'-')+' '+R(Math.max(0,net(o)-got(o)))).join(', ');
     const L=['आज के बिल बाकी '+R(q.bal)+(q.cp?' + खुले दिए '+R(q.cp):'')+' = '+R(q.exp)+' आने चाहिए'];
-    if(pr>0){L.push('पिछला बकाया (बिल छपते समय): '+R(pr));if(oD>0)L.push('   इनमें ऐप के बाकी बिल: '+ob);L.push('कुल बकाया (पिछला + आज): '+R(pr+q.bal))}
-    else if(pr<0)L.push('एडवांस जमा (बिल छपते समय): '+R(-pr)+(adv>0?' · इस बिल में कटा '+R(adv):' · इस बिल में अभी नहीं कटा'));
+    if(pr>0){L.push('पिछला बकाया (बिल छपते समय): '+R(pr));if(oD>0)L.push('   इनमें ऐप के बाकी बिल: '+ob);L.push('TOTAL BALANCE = '+R(tb))}
+    else if(pr<0){L.push('एडवांस जमा (बिल छपते समय): '+R(-pr)+(adv>0?' · इस बिल में कटा '+R(adv):' · इस बिल में अभी नहीं कटा'));L.push('TOTAL BALANCE = '+R(Math.max(0,tb))+(tb<0?' (एडवांस बचा '+R(-tb)+')':''))}
     else if(oD>0)L.push('ऐप में पुराने बाकी बिल: '+ob);
     $('pe').style.whiteSpace='pre-line';$('pe').textContent=L.join('\n')}
   MODES.forEach((m,i)=>$('mi'+i).value='');payNote();
