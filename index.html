@@ -130,21 +130,17 @@ $('save').onclick=()=>{
   const d0=dup();if(d0){warnDup(d0);return}
   doSave();
 };
-const SELFN='Self (खुद ले गए)';
-let LK=false,HB=null,SELF=false,HC=[];
-function hUp(){const sh=!SELF&&HC.length>0;$('lk').style.display=$('lkl').style.display=sh?'':'none';if(!sh){LK=false;$('lk').classList.remove('on')}}
-function openHand(b){HB=b;SELF=false;paid=null;$('who').value='';$('chg').value='';exUp();$('err').textContent='';syncPay();
-  $('hd_t').textContent='#'+(b.no||'-')+' · '+(b.name||'')+' — बिल कौन ले जा रहा है?';
-  const c=$('chips');c.textContent='';
-  [...new Set(bills.map(x=>x.by).filter(x=>x&&x!==SELFN))].forEach(n=>{const x=el('button','s',n);x.onclick=()=>{SELF=false;$('who').value=n;hUp()};c.appendChild(x)});
-  const sx=el('button','s','🙋 खुद ले गए (Self)');sx.onclick=()=>{SELF=true;$('who').value=SELFN;hUp()};c.appendChild(sx);
+const SELFN='Self (खुद ले गए)',PORTERN='PORTER';
+let HID=[],DELM=false;
+const boyNames=()=>[...new Set(bills.map(x=>x.by).filter(x=>x&&x!==SELFN&&x!==PORTERN&&!HID.includes(x)))];
+function hChips(){DELM=false;hChips();
   AD=(+b.pb<0)?-b.pb:0;$('pa3').style.display=$('advl').style.display=AD>0?'':'none';
   $('advl').textContent=AD>0?'इस ग्राहक का एडवांस: '+R(AD)+' → इस बिल में कटेगा '+R(Math.min(+b.amount||0,AD)):'';
   const ck=custKey(b);HC=ck?bills.filter(x=>x.id!==b.id&&!x.done&&!x.cancel&&x.by&&custKey(x)===ck):[];
   $('lkl').textContent=HC.length?'इसी ग्राहक के डिलीवरी बाकी बिल: '+HC.map(x=>'#'+(x.no||'-')+' ('+R(+x.amount||0)+') — '+x.by).join(', '):'';
   hUp();$('ov').classList.add('on')}
 $('who').oninput=()=>{SELF=false;hUp()};
-async function hSave(u){const b=HB;if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}
+async function hSave(u){const b=HB;if(HID.includes(u.by)){HID=HID.filter(x=>x!==u.by);db.collection('meta').doc('boys').set({hidden:HID},{merge:true}).catch(()=>{})}if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}
   try{
     if(LK&&!SELF&&HC.length){const gid=(HC.find(x=>x.grp)||{}).grp||('g'+Date.now().toString(36));u.grp=gid;await Promise.all(HC.filter(x=>x.grp!==gid||x.by!==u.by).map(x=>db.collection('bills').doc(x.id).update({grp:gid,by:u.by})))}
     await db.collection('bills').doc(b.id).update(u);
@@ -230,7 +226,7 @@ function render(){ciUp();flUp();chatRender();
     if(paysOf(b).length&&!b.done){const ub=el('button','s','↩ आख़िरी पेमेंट हटाएँ');ub.onclick=()=>{if(ub.dataset.s){const ps=paysOf(b).slice(0,-1),gg=ps.reduce((s,p)=>s+(+p.a||0),0);db.collection('bills').doc(b.id).update({pays:ps,paid:nt>0&&gg>=nt}).catch(()=>st('बदलाव नहीं हुआ'))}else{ub.dataset.s=1;ub.textContent='पक्का हटाएँ?';setTimeout(()=>{ub.dataset.s='';ub.textContent='↩ आख़िरी पेमेंट हटाएँ'},3000)}};r0.appendChild(ub)}
     if(b.done){const wb=el('button','s','📲 WhatsApp संदेश');wb.onclick=()=>openWA(b);r0.appendChild(wb)}
     if(!b.done&&!b.cancel&&!b.by){const hbt=el('button','s','🚶 Delivery Boy को दें');hbt.onclick=()=>openHand(b);r0.appendChild(hbt)}
-    if(!b.done&&b.by){const dbn=el('button','s','🚶 Delivery Boy बदलें');dbn.onclick=()=>ask({title:'Delivery Boy बदलें',chips:[...new Set(bills.map(x=>x.by).filter(Boolean))],fill:1,ph:'Delivery Boy ka naam',cb:v=>db.collection('bills').doc(b.id).update({by:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(dbn)}
+    if(!b.done&&b.by){const dbn=el('button','s','🚶 Delivery Boy बदलें');dbn.onclick=()=>ask({title:'Delivery Boy बदलें',chips:[...boyNames(),PORTERN],fill:1,ph:'Delivery Boy ka naam',cb:v=>db.collection('bills').doc(b.id).update({by:v.r}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(dbn)}
     if(!b.done&&g===0){const eb2=el('button','s','✏️ बिल बदलें');eb2.onclick=()=>openEdit(b);r0.appendChild(eb2);const cb2=el('button','s','🚫 रद्द करें');cb2.onclick=()=>ask({title:'बिल रद्द करें — कारण (optional)',chips:['ग्राहक ने मना किया','गलत ऑर्डर','माल पसंद नहीं आया','पता नहीं मिला',OTHER],optional:1,cb:v=>db.collection('bills').doc(b.id).update({cancel:true,cr:v.r,cts:Date.now()}).catch(()=>st('बदलाव नहीं हुआ'))});r0.appendChild(cb2)}
     if(!b.done&&b.grp){const ul=el('button','s','🔗 अलग करें');ul.onclick=()=>db.collection('bills').doc(b.id).update({grp:''}).catch(()=>st('बदलाव नहीं हुआ'));r0.appendChild(ul)}
     
@@ -517,6 +513,7 @@ function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader(
   assets={upload:async blob=>{const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await db.collection('images').doc(id).set({data:await blobToDataURL(blob),at:Date.now()});return {id}}};
   dl={save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data]));a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
   if(!db){$('list').textContent='डेटाबेस से कनेक्ट नहीं हो पाया। firebaseConfig जाँचें।';return}
+  db.collection('meta').doc('boys').onSnapshot(d=>{HID=(d.exists&&d.data().hidden)||[]},()=>{});
   const timer=setTimeout(()=>{if(!bills.length)render()},10000);
   db.collection('bills').orderBy('ts','desc').onSnapshot(s=>{
     clearTimeout(timer);bills=s.docs.map(d=>({id:d.id,...d.data()}));render();cleanup();
