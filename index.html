@@ -133,7 +133,17 @@ $('save').onclick=()=>{
 const SELFN='Self (खुद ले गए)',PORTERN='PORTER';
 let HID=[],DELM=false;
 const boyNames=()=>[...new Set(bills.map(x=>x.by).filter(x=>x&&x!==SELFN&&x!==PORTERN&&!HID.includes(x)))];
-function hChips(){DELM=false;hChips();
+function hChips(){const c=$('chips');c.textContent='';
+  boyNames().forEach(n=>{const x=el('button','s',(DELM?'✕ ':'')+n);if(DELM)x.style.borderColor='var(--wn)';x.onclick=()=>{if(DELM){if(confirm('"'+n+'" को लिस्ट से हटाएँ? (पुराने बिलों में नाम बना रहेगा)'))hideBoy(n)}else{SELF=false;$('who').value=n;hUp()}};c.appendChild(x)});
+  if(!DELM){const px=el('button','s','🚚 PORTER');px.onclick=()=>{SELF=false;$('who').value=PORTERN;hUp()};c.appendChild(px);
+    const sx=el('button','s','🙋 खुद ले गए (Self)');sx.onclick=()=>{SELF=true;$('who').value=SELFN;hUp()};c.appendChild(sx)}
+  const dx=el('button','s',DELM?'✔ हो गया':'🗑 नाम हटाएँ');dx.onclick=()=>{DELM=!DELM;hChips()};c.appendChild(dx)}
+async function hideBoy(n){try{const h=[...new Set([...HID,n])];await db.collection('meta').doc('boys').set({hidden:h},{merge:true});HID=h;hChips()}catch(e){st('नाम नहीं हटा, फिर कोशिश करें।')}}
+let LK=false,HB=null,SELF=false,HC=[];
+function hUp(){const sh=!SELF&&HC.length>0;$('lk').style.display=$('lkl').style.display=sh?'':'none';if(!sh){LK=false;$('lk').classList.remove('on')}}
+function openHand(b){HB=b;SELF=false;paid=null;$('who').value='';$('chg').value='';exUp();$('err').textContent='';syncPay();
+  $('hd_t').textContent='#'+(b.no||'-')+' · '+(b.name||'')+' — बिल कौन ले जा रहा है?';
+  DELM=false;hChips();
   AD=(+b.pb<0)?-b.pb:0;$('pa3').style.display=$('advl').style.display=AD>0?'':'none';
   $('advl').textContent=AD>0?'इस ग्राहक का एडवांस: '+R(AD)+' → इस बिल में कटेगा '+R(Math.min(+b.amount||0,AD)):'';
   const ck=custKey(b);HC=ck?bills.filter(x=>x.id!==b.id&&!x.done&&!x.cancel&&x.by&&custKey(x)===ck):[];
