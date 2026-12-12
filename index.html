@@ -131,14 +131,16 @@ $('save').onclick=()=>{
   doSave();
 };
 const SELFN='Self (खुद ले गए)',PORTERN='PORTER';
-let HID=[],DELM=false;
+const hidLocal=()=>{try{return JSON.parse(localStorage.getItem('hid')||'[]')}catch(e){return[]}},hidSave=h=>{try{localStorage.setItem('hid',JSON.stringify(h))}catch(e){}};
+let HID=hidLocal(),DELM=false;
 const boyNames=()=>[...new Set(bills.map(x=>x.by).filter(x=>x&&x!==SELFN&&x!==PORTERN&&!HID.includes(x)))];
 function hChips(){const c=$('chips');c.textContent='';
   boyNames().forEach(n=>{const x=el('button','s',(DELM?'✕ ':'')+n);if(DELM)x.style.borderColor='var(--wn)';x.onclick=()=>{if(DELM){if(confirm('"'+n+'" को लिस्ट से हटाएँ? (पुराने बिलों में नाम बना रहेगा)'))hideBoy(n)}else{SELF=false;$('who').value=n;hUp()}};c.appendChild(x)});
   if(!DELM){const px=el('button','s','🚚 PORTER');px.onclick=()=>{SELF=false;$('who').value=PORTERN;hUp()};c.appendChild(px);
     const sx=el('button','s','🙋 खुद ले गए (Self)');sx.onclick=()=>{SELF=true;$('who').value=SELFN;hUp()};c.appendChild(sx)}
   const dx=el('button','s',DELM?'✔ हो गया':'🗑 नाम हटाएँ');dx.onclick=()=>{DELM=!DELM;hChips()};c.appendChild(dx)}
-async function hideBoy(n){try{const h=[...new Set([...HID,n])];await db.collection('meta').doc('boys').set({hidden:h},{merge:true});HID=h;hChips()}catch(e){st('नाम नहीं हटा, फिर कोशिश करें।')}}
+async function hideBoy(n){const h=[...new Set([...HID,n])];HID=h;hidSave(h);hChips();
+  try{await db.collection('meta').doc('boys').set({hidden:h},{merge:true})}catch(e){$('err').textContent='⚠️ नाम इस डिवाइस से हट गया, पर सब जगह हटाने के लिए Firebase Rules (नया टेक्स्ट) Publish करना होगा।'}}
 let LK=false,HB=null,SELF=false,HC=[];
 function hUp(){const sh=!SELF&&HC.length>0;$('lk').style.display=$('lkl').style.display=sh?'':'none';if(!sh){LK=false;$('lk').classList.remove('on')}}
 function openHand(b){HB=b;SELF=false;paid=null;$('who').value='';$('chg').value='';exUp();$('err').textContent='';syncPay();
@@ -150,7 +152,7 @@ function openHand(b){HB=b;SELF=false;paid=null;$('who').value='';$('chg').value=
   $('lkl').textContent=HC.length?'इसी ग्राहक के डिलीवरी बाकी बिल: '+HC.map(x=>'#'+(x.no||'-')+' ('+R(+x.amount||0)+') — '+x.by).join(', '):'';
   hUp();$('ov').classList.add('on')}
 $('who').oninput=()=>{SELF=false;hUp()};
-async function hSave(u){const b=HB;if(HID.includes(u.by)){HID=HID.filter(x=>x!==u.by);db.collection('meta').doc('boys').set({hidden:HID},{merge:true}).catch(()=>{})}if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}
+async function hSave(u){const b=HB;if(HID.includes(u.by)){HID=HID.filter(x=>x!==u.by);hidSave(HID);db.collection('meta').doc('boys').set({hidden:HID},{merge:true}).catch(()=>{})}if(u.rm){u.rms=rmAddVal(b,u.rm);delete u.rm}
   try{
     if(LK&&!SELF&&HC.length){const gid=(HC.find(x=>x.grp)||{}).grp||('g'+Date.now().toString(36));u.grp=gid;await Promise.all(HC.filter(x=>x.grp!==gid||x.by!==u.by).map(x=>db.collection('bills').doc(x.id).update({grp:gid,by:u.by})))}
     await db.collection('bills').doc(b.id).update(u);
@@ -264,7 +266,13 @@ function openPay(b,deliver){
   cur={b,deliver,G:grpOf(b)};kind=null;const q=calc();
   $('t2').textContent=deliver?'✔ डिलीवर हो गया — हिसाब मिलाएँ':'हिसाब मिलाएँ';
   $('s2').textContent=(b.name||'')+' · '+cur.G.map(x=>'#'+(x.no||'-')+' '+R(net(x))).join(' + ');
-  $('pe').textContent='बिल बाकी '+R(q.bal)+(q.cp?' + खुले दिए '+R(q.cp):'')+' = '+R(q.exp)+' आने चाहिए';
+  {const G=cur.G,pr=+(G[0].pb)||0,adv=G.reduce((s,x)=>s+paysOf(x).filter(p=>p.adv).reduce((t,p)=>t+(+p.a||0),0),0),OB=olderList(),oD=OB.reduce((s,o)=>s+Math.max(0,net(o)-got(o)),0);
+    const ob=OB.map(o=>'#'+(o.no||'-')+' '+R(Math.max(0,net(o)-got(o)))).join(', ');
+    const L=['आज के बिल बाकी '+R(q.bal)+(q.cp?' + खुले दिए '+R(q.cp):'')+' = '+R(q.exp)+' आने चाहिए'];
+    if(pr>0){L.push('पिछला बकाया (बिल छपते समय): '+R(pr));if(oD>0)L.push('   इनमें ऐप के बाकी बिल: '+ob);L.push('कुल बकाया (पिछला + आज): '+R(pr+q.bal))}
+    else if(pr<0)L.push('एडवांस जमा (बिल छपते समय): '+R(-pr)+(adv>0?' · इस बिल में कटा '+R(adv):' · इस बिल में अभी नहीं कटा'));
+    else if(oD>0)L.push('ऐप में पुराने बाकी बिल: '+ob);
+    $('pe').style.whiteSpace='pre-line';$('pe').textContent=L.join('\n')}
   MODES.forEach((m,i)=>$('mi'+i).value='');payNote();
   $('np').style.display=deliver?'':'none';
   $('ov2').classList.add('on');
@@ -523,7 +531,7 @@ function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader(
   assets={upload:async blob=>{const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await db.collection('images').doc(id).set({data:await blobToDataURL(blob),at:Date.now()});return {id}}};
   dl={save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data]));a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
   if(!db){$('list').textContent='डेटाबेस से कनेक्ट नहीं हो पाया। firebaseConfig जाँचें।';return}
-  db.collection('meta').doc('boys').onSnapshot(d=>{HID=(d.exists&&d.data().hidden)||[]},()=>{});
+  db.collection('meta').doc('boys').onSnapshot(d=>{HID=[...new Set([...((d.exists&&d.data().hidden)||[]),...hidLocal()])]},()=>{});
   const timer=setTimeout(()=>{if(!bills.length)render()},10000);
   db.collection('bills').orderBy('ts','desc').onSnapshot(s=>{
     clearTimeout(timer);bills=s.docs.map(d=>({id:d.id,...d.data()}));render();cleanup();
