@@ -368,24 +368,46 @@ async function xlRun(share){
   if(a1<=a0){m.textContent='To तारीख, From से पहले है।';return}
   const F=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
   const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0),dd=b=>b.dts||b.ts,clean=x=>String(x||'').replace(/^\S+\s*/,'');
+  const en=x=>({'कैश':'Cash','बैंक/चेक':'Bank/Cheque','कार्ड':'Card'}[x]||x),tm=t=>t?F(t):'';
+  const rmx=b=>rmsOf(b).map(x=>F(x.t)+': '+x.x).join(' | ');
   const dlv=bills.filter(b=>b.done&&!b.cancel&&inD(dd(b)));
+  // sheet 1: already paid
   const pre=dlv.filter(b=>paysOf(b).some(p=>!p.m&&!p.adv));
-  const A=[['Bill No','Customer','Mobile','Bill Amount','Net Bill','Delivery Boy','Delivered Time','Remark'],...pre.map(b=>[b.no||'',b.name||'',String(b.mobile||''),+b.amount||0,net(b),b.by||'',F(dd(b)),rmsOf(b).map(m=>F(m.t)+': '+m.x).join(' | ')])];
+  const A=[['Bill No','Customer','Mobile','Bill Amount','Net Bill','Delivery Boy','On The Way Time','Delivered Time','Remark'],...pre.map(b=>[b.no||'',b.name||'',String(b.mobile||''),+b.amount||0,net(b),b.by||'',tm(b.hts),tm(dd(b)),rmx(b)])];
   A.push(['Total','','',sum(pre,b=>b.amount),sum(pre,net)]);
+  // sheets 2 and 3: payment pending (udhar / UPI)
   const dueB=dlv.filter(b=>net(b)-got(b)>0),U=dueB.filter(isU),Q=dueB.filter(b=>!isU(b));
-  const dh=['Bill No','Customer','Mobile','Net Bill','Received','Balance','Reason','Remark','Delivery Boy','Delivered Time'];
-  const dr=b=>[b.no||'',b.name||'',String(b.mobile||''),net(b),got(b),net(b)-got(b),b.nr||'',rmsOf(b).map(m=>F(m.t)+': '+m.x).join(' | '),b.by||'',F(dd(b))];
+  const dh=['Bill No','Customer','Mobile','Net Bill','Received','Balance','Reason','Delivery Boy','On The Way Time','Delivered Time','Remark'];
+  const dr=b=>[b.no||'',b.name||'',String(b.mobile||''),net(b),got(b),net(b)-got(b),b.nr||'',b.by||'',tm(b.hts),tm(dd(b)),rmx(b)];
   const tot=a=>['Total','','',sum(a,net),sum(a,got),sum(a,b=>net(b)-got(b))];
   const B1=[dh,...U.map(dr),tot(U)],B2=[dh,...Q.map(dr),tot(Q)];
-  const pays=bills.flatMap(b=>paysOf(b).filter(p=>p.m&&!p.adv&&inD(p.t||b.ts)).map(p=>({...p,b}))).sort((x,y)=>(x.t||0)-(y.t||0));
-  const amt=p=>(+p.a||0)+(+p.e||0);
-  const C=[['Time','Bill No','Customer','Delivery Boy','Mode','Amount'],...pays.map(p=>[F(p.t||p.b.ts),p.b.no||'',p.b.name||'',p.b.by||'',clean(p.m),amt(p)]),[]];
-  MODES.forEach(md=>C.push(['','','','',clean(md)+' Total',sum(pays.filter(p=>p.m===md),amt)]));
-  C.push(['','','','','Grand Total',sum(pays,amt)]);
-  const advU=sum(bills.flatMap(b=>paysOf(b).filter(p=>p.adv&&inD(p.t||b.ts))),p=>p.a);
-  if(advU)C.push(['','','','','Advance Used (new money nahi)',advU]);
+  // sheet 4: money brought by delivery boy, one row per delivery / settlement, plus goods returns
+  const ev={};
+  bills.forEach(b=>paysOf(b).forEach(p=>{if(!p.m||p.adv||!inD(p.t||b.ts))return;(ev[p.t||b.ts]=ev[p.t||b.ts]||[]).push({b,p})}));
+  const rtx=b=>rets(b).filter(r=>inD(r.t||b.ts)),rtt=a=>a.map(x=>(x.d||'सामान वापस')+' (₹'+x.a+')').join(', ');
+  const modeTot={},C0=[],usedR=new Set();let retTot=0;
+  Object.keys(ev).map(Number).sort((x,y)=>x-y).forEach(t=>{
+    const E=ev[t],mainU=[...new Map(E.filter(x=>!x.p.fr).map(x=>[x.b.id,x.b])).values()].sort((x,y)=>x.ts-y.ts),first=mainU[0]||E[0].b,bm={};
+    E.forEach(({p})=>{const k=en(clean(p.m)),a=(+p.a||0)+(+p.e||0);bm[k]=(bm[k]||0)+a});
+    const total=Object.keys(bm).reduce((s,k)=>s+bm[k],0);if(!(total>0))return;
+    Object.keys(bm).forEach(k=>modeTot[k]=(modeTot[k]||0)+bm[k]);
+    const olds=E.filter(x=>x.p.fr),adv=sum(mainU.flatMap(b=>paysOf(b).filter(p=>p.adv)),p=>p.a),ao=sum(E,x=>x.p.ao||0),ePrev=sum(E.filter(x=>x.p.k==='prev'),x=>x.p.e||0),pr=+first.pb||0;
+    const info=['Bills: '+(mainU.map(b=>'#'+(b.no||'-')).join(', ')||'—')];
+    if(olds.length)info.push('पुराने बिल में लगे: '+olds.map(x=>'#'+(x.b.no||'-')+' ('+x.p.a+')').join(', '));
+    if(adv)info.push('Advance adjust: '+adv);
+    if(pr>0)info.push('पिछला बाकी: '+Math.max(0,pr-ao-ePrev));else if(pr<0)info.push('पिछला एडवांस: '+(-pr));
+    const rr=mainU.map(rmx).filter(Boolean);if(rr.length)info.push('Remark: '+rr.join(' | '));
+    const rb=mainU.flatMap(b=>{usedR.add(b.id);return rtx(b)});retTot+=sum(rb,x=>x.a);
+    C0.push([first.name||'',String(first.mobile||''),Object.keys(bm).filter(k=>bm[k]>0).map(k=>bm[k]+' ('+k+')').join(' + '),rtt(rb),first.by||'',tm(first.hts),tm(first.dts),info.join(' | ')]);
+  });
+  bills.filter(b=>!usedR.has(b.id)&&rtx(b).length).forEach(b=>{const rb=rtx(b);retTot+=sum(rb,x=>x.a);C0.push([b.name||'',String(b.mobile||''),'',rtt(rb),b.by||'',tm(b.hts),tm(b.dts),'Bills: #'+(b.no||'-')+(rmx(b)?' | Remark: '+rmx(b):'')])});
+  const C=[['Customer','Mobile','Paid Amount','सामान वापसी','Delivery Boy','On The Way Time','Delivered Time','Remark'],...C0,[]];
+  [['Cash','कैश Total'],['UPI','UPI Total'],['Bank/Cheque','बैंक/चेक Total'],['Card','कार्ड Total'],['Counter','काउंटर Total']].forEach(([k,l])=>C.push([l,'',modeTot[k]||0]));
+  C.push(['Grand Total','',Object.keys(modeTot).reduce((s,k)=>s+modeTot[k],0)]);
+  C.push(['Advance Used (new money nahi)','',sum(bills.flatMap(b=>paysOf(b).filter(p=>p.adv&&inD(p.t||b.ts))),p=>p.a)]);
+  C.push(['सामान वापसी Total','',retTot]);
   const wb=XLSX.utils.book_new();
-  [['Already Paid',A,[12,20,13,12,12,14,18,24]],['Udhar Pending',B1,[12,20,13,12,12,12,14,24,14,18]],['UPI Pending',B2,[12,20,13,12,12,12,14,24,14,18]],['Delivery Boy Collection',C,[18,12,20,14,26,14]]].forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
+  [['Already Paid',A,[12,20,13,12,12,14,18,18,30]],['Udhar Pending',B1,[12,20,13,12,12,12,14,14,18,18,30]],['UPI Pending',B2,[12,20,13,12,12,12,14,14,18,18,30]],['Delivery Boy Collection',C,[22,13,34,30,14,18,18,60]]].forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
   try{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='bill-report-'+v+(v2!==v?'_to_'+v2:'')+'.xlsx';await dl.save({filename:name,data:out});m.textContent='✔ Excel फाइल सेव हो गई।'}
   catch(e){m.textContent=e&&e.code==='declined'?'डाउनलोड रद्द हुआ।':'Excel नहीं बन पाई, फिर कोशिश करें।'}
 }
